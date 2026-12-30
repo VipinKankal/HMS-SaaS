@@ -1,6 +1,10 @@
 import { it, expect, describe } from 'vitest';
 
 import { buildPages, splitPageAt, normalizeLabTests } from './PrescriptionPdfDocument';
+import {
+  localizePrescriptionMedicine,
+  normalizePrescriptionLanguage,
+} from './prescriptionLocalization';
 
 const makeMedications = (count) =>
   Array.from({ length: count }, (_, index) => ({ name: `Medicine ${index + 1}` }));
@@ -23,6 +27,61 @@ describe('investigation PDF data', () => {
       testName: 'Outside MRI',
       urgency: '(External)',
     }]);
+  });
+});
+
+describe('prescription table localization', () => {
+  it('localizes structured timing and duration while preserving clinical values', () => {
+    const medicine = {
+      name: 'Cetirizine',
+      composition: 'Cetirizine 10 mg',
+      dosage: '0-0-1',
+      timingMr: '1 - गोळी संध्याकाळी, ( जेवणानंतर )',
+      freqDuration: 'दररोज 40 दिवस',
+      freqSub: '(रोजी)',
+      qty: 40,
+    };
+
+    expect(localizePrescriptionMedicine(medicine, 'en')).toMatchObject({
+      name: 'Cetirizine',
+      composition: 'Cetirizine 10 mg',
+      dosage: '0-0-1',
+      timingLabel: 'Time',
+      timingText: '1 - tablet in the evening, ( after meals )',
+      freqDuration: 'Daily for 40 days',
+      freqSub: '(per day)',
+      qty: 40,
+    });
+    expect(localizePrescriptionMedicine(medicine, 'mr')).toMatchObject({
+      timingLabel: 'वेळ',
+      timingText: '1 - गोळी संध्याकाळी, ( जेवणानंतर )',
+      freqDuration: 'दररोज 40 दिवस',
+      freqSub: '(रोजी)',
+    });
+    expect(localizePrescriptionMedicine(medicine, 'hi')).toMatchObject({
+      timingLabel: 'समय',
+      timingText: '1 - गोली शाम को, ( खाने के बाद )',
+      freqDuration: 'रोज़ 40 दिन',
+      freqSub: '(प्रतिदिन)',
+    });
+    expect(localizePrescriptionMedicine({
+      dose: '1 capsule',
+      frequency: '1-0-0',
+      foodTiming: 'BEFORE_BREAKFAST',
+    }, 'en').timingText).toBe('1 - capsule in the morning, ( before breakfast )');
+  });
+
+  it('defaults missing or unknown languages and preserves unknown structured values', () => {
+    expect(normalizePrescriptionLanguage()).toBe('en');
+    expect(normalizePrescriptionLanguage('fr')).toBe('en');
+    expect(localizePrescriptionMedicine({
+      timingMr: 'Take as directed by the physician',
+      freqDuration: 'Every other day as directed',
+    }, 'fr')).toMatchObject({
+      timingLabel: 'Time',
+      timingText: 'Take as directed by the physician',
+      freqDuration: 'Every other day as directed',
+    });
   });
 });
 

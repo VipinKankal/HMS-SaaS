@@ -948,6 +948,8 @@ export default function DoctorPortal() {
             key={consultationAppointment?.id}
             embedded
             patient={consultationPatient}
+            doctorProfile={doctorProfile}
+            hospital={doctorProfile?.hospital || consultationAppointment?.hospital}
             visitType={consultationType}
             appointmentId={consultationAppointment?.id}
             appointment={consultationAppointment}

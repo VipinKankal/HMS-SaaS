@@ -1,0 +1,29 @@
+@import './patient-ipd-document-shared.css';
+
+.ipd-document .pdf-document > .pdf-top-accent {
+  flex: 0 0 5px;
+  height: 5px;
+  margin: 0 calc(var(--pdf-pad-x) * -1) 3mm;
+  background: linear-gradient(90deg, var(--primary-navy) 0%, var(--primary-teal) 100%);
+}
+
+.ipd-document .pdf-hospital-logo-fallback {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  border-radius: 4px;
+  background: var(--primary-teal);
+  color: #ffffff;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 15pt;
+  font-weight: 700;
+}
+
+.ipd-document .pdf-content {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  box-sizing: border-box;
+}

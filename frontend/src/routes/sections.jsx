@@ -50,6 +50,10 @@ const PasswordResetPage = lazyNamed(() => import('../pages/password-reset'), 'Pa
 const RadiologyImageUpload = lazy(() => import('../roles/radiology/pages/ImageUpload'));
 const RadiologyNotifications = lazy(() => import('../roles/radiology/pages/Notifications'));
 const LabReportDocumentPage = lazy(() => import('../pdftemplate/LabReportDocument'));
+const PatientProfileDocumentPage = lazy(() => import('../pdftemplate/PatientProfileDocument'));
+const IPDAdmissionFromDocument = lazy(() => import('../pdftemplate/IPDAdmissionFromDocument'));
+const IPDDischageFromDocument = lazy(() => import('../pdftemplate/IPDDischageFromDocument'));
+const IPDTranferFromDocument = lazy(() => import('../pdftemplate/IPDTranferFromDocument'));
 const RadiologyCompletedStudies = lazy(() => import('../roles/radiology/pages/CompletedStudies'));
 const AddOnPlansPage = lazyNamed(
   () => import('../roles/super-admin/pages/addons/AddOnPlansPage'),
@@ -760,8 +764,12 @@ const routesSection = [
       { path: 'user', element: <UserPage /> },
       { path: 'products', element: <ProductsPage /> },
       { path: 'blog', element: <BlogPage /> },
-      { path: 'pdf-template', element: <PdfTemplatePage /> },
+      { path: 'pdf-template', element: <PdfTemplatePage demoPreview /> },
       { path: 'lab-report-pdf', element: <LabReportDocumentPage /> },
+      { path: 'patient-profile', element: <PatientProfileDocumentPage /> },
+      { path: 'ipd-admission', element: <IPDAdmissionFromDocument /> },
+      { path: 'ipd-discharge', element: <IPDDischageFromDocument /> },
+      { path: 'ipd-transfer', element: <IPDTranferFromDocument /> },
     ],
   },
   {

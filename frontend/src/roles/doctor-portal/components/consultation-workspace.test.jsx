@@ -496,6 +496,148 @@ describe('ConsultationWorkspace care templates', () => {
     expect(sessionStorage.getItem('doctor.consultation-draft.appointment-1')).toBe(savedDraft);
   });
 
+  it('opens the prescription PDF in a modal without changing the consultation form', async () => {
+    const onNavigate = vi.fn();
+    mocks.fetchDoctorConsultation.mockResolvedValue({
+      appointment: {
+        id: 'appointment-1',
+        appointmentNumber: 'APT-API-001',
+        patientId: 'patient-1',
+        patientMrn: 'MRN-API-001',
+        patientName: 'Patient API',
+        patientAge: 42,
+        patientGender: 'Female',
+        doctorDisplayName: 'Appointment Doctor',
+        departmentName: 'Cardiology',
+        scheduledStartAt: '2026-12-30T06:30:00Z',
+      },
+      consultation: {
+        id: 'consultation-1',
+        status: 'DRAFT',
+        chiefComplaint: 'Recurring headache',
+        assessment: 'Tension headache',
+        advice: 'Continue hydration',
+        medicines: [{
+          id: 'medicine-1',
+          name: 'Cetirizine',
+          composition: 'Cetirizine 10 mg',
+          dose: '1 tablet',
+          frequency: '0-0-1',
+          duration: 40,
+          durationUnit: 'Days',
+          foodTiming: 'After food',
+          quantity: 40,
+        }],
+        investigations: [{
+          id: 'lab-1',
+          name: 'Complete Blood Count',
+          source: 'EXTERNAL',
+          notes: 'Bring prior report',
+        }],
+      },
+    });
+    render(
+      <ConsultationWorkspace
+        embedded
+        appointmentId="appointment-1"
+        doctorProfile={{
+          fullName: 'Dr. API Doctor',
+          department: 'Cardiology',
+          qualification: 'MBBS, MD',
+        }}
+        hospital={{ name: 'Clinic API', phone: '1234567890' }}
+        onNavigate={onNavigate}
+      />,
+    );
+    const complaint = await screen.findByRole('textbox', { name: 'Chief complaint' });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Preview' }));
+
+    expect(screen.getByRole('heading', { name: 'Assessment' })).toBeInTheDocument();
+    expect(complaint).toHaveValue('Recurring headache');
+    expect(document.body.style.overflow).toBe('hidden');
+    const dialog = await screen.findByRole('dialog', { name: 'Prescription' });
+    const doctorDetails = (await within(dialog)
+      .findAllByRole('region', { name: 'Doctor information' }))[0];
+    const patientDetails = (await within(dialog)
+      .findAllByRole('region', { name: 'Patient information' }))[0];
+    expect(doctorDetails).toHaveTextContent('Dr. API Doctor');
+    expect(doctorDetails).toHaveTextContent('MBBS, MD');
+    expect(patientDetails).toHaveTextContent('Patient API');
+    expect(patientDetails).toHaveTextContent('MRN-API-001');
+    expect(patientDetails).toHaveTextContent('42 Yrs / Female');
+    expect(patientDetails).toHaveTextContent('30 Dec 2026');
+    expect(dialog).toHaveTextContent('Clinic API');
+    expect(dialog).toHaveTextContent('Cetirizine');
+    expect(dialog).toHaveTextContent('Cetirizine 10 mg');
+    expect(dialog).toHaveTextContent('0-0-1');
+    expect(dialog).toHaveTextContent('Daily for 40 days');
+    expect(dialog).toHaveTextContent('(per day)');
+    expect(dialog).toHaveTextContent('40');
+    expect(dialog).toHaveTextContent('Complete Blood Count');
+    expect(dialog).toHaveTextContent('Bring prior report');
+    expect(dialog).toHaveTextContent('Continue hydration');
+    expect(dialog).toHaveTextContent('Time :');
+    expect(dialog).toHaveTextContent('1 - tablet in the evening, ( after meals )');
+    expect(dialog).not.toHaveTextContent('Anita Patil (Demo)');
+    expect(dialog).not.toHaveTextContent('Dr. Aarav Kulkarni');
+    expect(onNavigate).not.toHaveBeenCalled();
+
+    const printSpy = vi.spyOn(window, 'print').mockImplementation(() => {});
+    fireEvent.change(within(dialog).getByRole('combobox', { name: 'Prescription language' }), {
+      target: { value: 'mr' },
+    });
+    expect(within(dialog).getByRole('combobox', { name: 'Prescription language' }))
+      .toHaveValue('mr');
+    expect(dialog).toHaveTextContent('वेळ :');
+    expect(dialog).toHaveTextContent('1 - गोळी संध्याकाळी, ( जेवणानंतर )');
+    expect(dialog).toHaveTextContent('दररोज 40 दिवस');
+    expect(dialog).toHaveTextContent('(रोजी)');
+    expect(dialog).toHaveTextContent('Cetirizine');
+    expect(dialog).toHaveTextContent('40');
+
+    fireEvent.change(within(dialog).getByRole('combobox', { name: 'Prescription language' }), {
+      target: { value: 'hi' },
+    });
+    expect(dialog).toHaveTextContent('समय :');
+    expect(dialog).toHaveTextContent('1 - गोली शाम को, ( खाने के बाद )');
+    expect(dialog).toHaveTextContent('रोज़ 40 दिन');
+    expect(dialog).toHaveTextContent('(प्रतिदिन)');
+    expect(dialog).toHaveTextContent('0-0-1');
+    expect(dialog).toHaveTextContent('40');
+
+    fireEvent.change(within(dialog).getByRole('combobox', { name: 'Prescription language' }), {
+      target: { value: 'en' },
+    });
+    expect(dialog).toHaveTextContent('Time :');
+    expect(dialog).toHaveTextContent('Daily for 40 days');
+    expect(dialog).toHaveTextContent('Cetirizine 10 mg');
+    expect(dialog).toHaveTextContent('40');
+
+    expect(doctorDetails).toHaveTextContent('Doctor Details');
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Print' }));
+    expect(printSpy).toHaveBeenCalledOnce();
+    printSpy.mockRestore();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Close prescription preview' }));
+    expect(screen.queryByRole('dialog', { name: 'Prescription' })).not.toBeInTheDocument();
+    expect(document.body.style.overflow).toBe('');
+    expect(screen.getByRole('heading', { name: 'Assessment' })).toBeInTheDocument();
+  });
+
+  it('shows the existing Gajanan hospital letterhead when preview branding is unavailable', async () => {
+    render(<ConsultationWorkspace embedded />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Preview' }));
+
+    const dialog = await screen.findByRole('dialog', { name: 'Prescription' });
+    expect(dialog).toHaveTextContent('Gajanan Hospital');
+    expect(dialog).toHaveTextContent('गजानन हॉस्पिटल');
+    expect(dialog).toHaveTextContent('MH-HOS-REG-000123');
+    expect(dialog).toHaveTextContent('info@gajananhospital.com');
+  });
+
   it('paginates five favorite-first templates and shows the total', () => {
     const careTemplates = Array.from({ length: 7 }, (_, index) => ({
       ...template,

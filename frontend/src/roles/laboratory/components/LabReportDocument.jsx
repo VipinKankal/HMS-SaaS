@@ -334,13 +334,13 @@ const LabReportDocument = ({
   }, [patient?.uhid, pdfUrl, sampleInfo?.regNo]);
 
   return (
-    <div className="pdf-viewer-stage">
+    <div className="lab-report-viewer pdf-viewer-stage">
       <div className="pdf-pages-wrapper" ref={pagesWrapperRef}>
         {pageLayout.map((page, pageIndex) => {
           const isLastPage = pageIndex === pageLayout.length - 1;
           return (
             <div
-              className="pdf-document pdf-back-to-back a4sd-sheet"
+              className="pdf-document pdf-back-to-back a4sd-sheet lab-report-document"
               data-lab-page={pageIndex + 1}
               key={page.pageId || pageIndex}
             >

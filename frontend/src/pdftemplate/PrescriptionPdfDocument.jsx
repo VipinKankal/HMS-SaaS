@@ -1,9 +1,15 @@
+import '@fontsource/tiro-devanagari-hindi/400.css';
+import '@fontsource/tiro-devanagari-marathi/400.css';
 import './prescription-pdf-template.css';
 
 import React, { useRef, useMemo, useState, useEffect, useLayoutEffect } from 'react';
 
 import PdfHeader from './PrescriptionPdfHeader';
 import PdfFooter from './PrescriptionPdfFooter';
+import {
+  localizePrescriptionMedicine,
+  normalizePrescriptionLanguage,
+} from './prescriptionLocalization';
 
 const defaultHospital = {
   name: 'Gajanan Hospital',
@@ -19,7 +25,6 @@ const defaultHospital = {
   closingTime: '09:00 PM',
   weeklyOff: 'Sunday (Emergency Open)',
   emergencyAvailability: '24 x 7 Available',
-  logo: '/assets/hospital-logo.png',
 };
 
 const demoDoctor = {
@@ -355,17 +360,26 @@ const PdfDocument = ({
   signatory = 'Dr. Aarav Kulkarni (MD Medicine)',
   clinicalData,
   labTests: providedLabTests,
+  language,
+  demoPreview = false,
   pdfUrl,
   children,
 } = {}) => {
   const pdfClinicalData = clinicalData
-    ?? (providedLabTests === undefined ? demoClinicalData : {});
+    ?? (demoPreview ? demoClinicalData : {});
   const {
     clinicalNotes,
-    medications = [],
+    medications: sourceMedications = [],
     advice = [],
     followUpLabel,
   } = pdfClinicalData;
+  const normalizedLanguage = normalizePrescriptionLanguage(language);
+  const medications = useMemo(
+    () => sourceMedications.map((medicine) =>
+      localizePrescriptionMedicine(medicine, normalizedLanguage)
+    ),
+    [normalizedLanguage, sourceMedications]
+  );
   const labTests = useMemo(
     () => normalizeLabTests(providedLabTests ?? pdfClinicalData.labTests ?? []),
     [pdfClinicalData.labTests, providedLabTests]
@@ -497,7 +511,7 @@ const PdfDocument = ({
   }, [doctor?.appointmentId, patient?.uhid, pdfUrl]);
 
   return (
-    <div className="pdf-viewer-stage">
+    <div className="prescription-document pdf-viewer-stage" lang={normalizedLanguage}>
       <div className="pdf-pages-wrapper" ref={pagesWrapperRef}>
         {pageLayout.map((page, pageIndex) => {
           const isLastPage = pageIndex === pageLayout.length - 1;
@@ -579,11 +593,13 @@ const PdfDocument = ({
                                           </span>
                                         </div>
                                       )}
-                                      {(med.timingMr || med.instructions) && (
+                                      {med.timingText && (
                                         <div className="pdf-rx-timing-line">
-                                          <span className="pdf-rx-timing-label">वेळ :</span>
+                                          <span className="pdf-rx-timing-label">
+                                            {med.timingLabel} :
+                                          </span>
                                           <span className="pdf-rx-timing-text">
-                                            {med.timingMr || med.instructions}
+                                            {med.timingText}
                                           </span>
                                         </div>
                                       )}
@@ -599,7 +615,7 @@ const PdfDocument = ({
                                     )}
                                   </div>
 
-                                  <div className="pdf-rx-entry-qty">{med.qty || '—'}</div>
+                                  <div className="pdf-rx-entry-qty">{med.qty ?? '—'}</div>
                                 </div>
                               </div>
                             );

@@ -2,9 +2,10 @@
 
 import '../app/globals.css'
 
-import { useRef, useMemo, useState, useEffect, useCallback } from 'react'
+import { lazy, useRef, useMemo, Suspense, useState, useEffect, useCallback } from 'react'
 import {
   X,
+  Eye,
   Bell,
   Menu,
   Plus,
@@ -12,6 +13,7 @@ import {
   Users,
   Clock3,
   Search,
+  Printer,
   ScanLine,
   FileText,
   ArrowLeft,
@@ -32,6 +34,7 @@ import MedicineForm from './medicine-form'
 import SearchSuggestions from './search-suggestions'
 import FollowUpScheduler from './follow-up-scheduler'
 import ClinicalNoteEditor, { sanitizeClinicalNoteHtml } from './clinical-note-editor'
+import { normalizePrescriptionLanguage } from '../../../pdftemplate/prescriptionLocalization'
 import {
   clearConsultationDraft,
   writeConsultationDraft,
@@ -43,6 +46,7 @@ import {
   saveDoctorConsultationDraft,
 } from '../services/doctorAppointmentApi'
 
+const PrescriptionPdfDocument = lazy(() => import('../../../pdftemplate/PrescriptionPdfDocument'))
 const steps = ['Assessment', 'Medicines', 'Investigations', 'Advice & follow-up', 'Review']
 const investigationPageSize = 5
 const medicineKey = ({ name, medicineName, dose, frequency }) =>
@@ -113,9 +117,22 @@ function formatFee(amount, currencyCode = 'INR') {
     currency: currencyCode || 'INR',
   }).format(Number(amount))
 }
+function formatVisitDate(value) {
+  if (!value) return '—'
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return '—'
+  return new Intl.DateTimeFormat('en-IN', {
+    timeZone: 'Asia/Kolkata',
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+  }).format(date)
+}
 export default function ConsultationWorkspace({
   onNavigate,
   patient,
+  doctorProfile,
+  hospital,
   visitType,
   appointmentId,
   appointment,
@@ -158,6 +175,8 @@ export default function ConsultationWorkspace({
   const [toast, setToast] = useState('')
   const [menuOpen, setMenuOpen] = useState(false)
   const [browseTemplatesOpen, setBrowseTemplatesOpen] = useState(false)
+  const [prescriptionPreviewOpen, setPrescriptionPreviewOpen] = useState(false)
+  const [prescriptionPreviewLanguage, setPrescriptionPreviewLanguage] = useState('en')
   const [selectedTemplate, setSelectedTemplate] = useState(null)
   const [selectedMedicineIndices, setSelectedMedicineIndices] = useState([])
   const [workspaceAppointment, setWorkspaceAppointment] = useState(appointment ?? null)
@@ -170,6 +189,14 @@ export default function ConsultationWorkspace({
   const [completingVisit, setCompletingVisit] = useState(false)
   const [workflowError, setWorkflowError] = useState('')
   const [workflowMessage, setWorkflowMessage] = useState('')
+  useEffect(() => {
+    if (!prescriptionPreviewOpen) return undefined
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => {
+      document.body.style.overflow = previousOverflow
+    }
+  }, [prescriptionPreviewOpen])
   const templates = useMemo(() => [...careTemplates]
     .sort((first, second) =>
       Number(Boolean(second.favorite)) - Number(Boolean(first.favorite)))
@@ -593,6 +620,35 @@ export default function ConsultationWorkspace({
   const displayAge = displayPatient?.age == null || displayPatient.age === '—'
     ? '—'
     : `${displayPatient.age} years`
+  const pdfDoctor = {
+    name: doctorProfile?.fullName || workspaceAppointment?.doctorDisplayName || '—',
+    department: doctorProfile?.department || workspaceAppointment?.departmentName || '—',
+    qualification: doctorProfile?.qualification || '—',
+    appointmentId: workspaceAppointment?.appointmentNumber || workspaceAppointment?.id || '',
+  }
+  const pdfSignatory = pdfDoctor.qualification === '—'
+    ? pdfDoctor.name
+    : `${pdfDoctor.name} (${pdfDoctor.qualification})`
+  const pdfHospital = hospital || doctorProfile?.hospital || workspaceAppointment?.hospital
+  const pdfClinicalData = {
+    clinicalNotes: {
+      chiefComplaints: chiefComplaint,
+      diagnosis,
+    },
+    medications: medicines,
+    advice: careAdvice ? [careAdvice] : [],
+  }
+  const pdfPatient = {
+    name: workspaceAppointment?.patientName || '—',
+    uhid: workspaceAppointment?.patientMrn || workspaceAppointment?.patientId || '—',
+    ageGender: [
+      workspaceAppointment?.patientAge != null
+        ? `${workspaceAppointment.patientAge} Yrs`
+        : '',
+      workspaceAppointment?.patientGender || '',
+    ].filter(Boolean).join(' / ') || '—',
+    visitDate: formatVisitDate(workspaceAppointment?.scheduledStartAt),
+  }
   const selectedCatalogIds = new Set(
     investigations
       .filter((item) => item.source === 'IN_HOUSE')
@@ -828,14 +884,23 @@ export default function ConsultationWorkspace({
                   <h3>{steps[step]}</h3>
                   <p>Document this visit in a few simple steps.</p>
                 </div>
-                <button
-                  className="soft-button"
-                  type="button"
-                  disabled={completingVisit}
-                  onClick={cancelConsultation}
-                >
-                  Cancel
-                </button>
+                <div className="consult-topline-actions">
+                  <button
+                    className="soft-button"
+                    type="button"
+                    onClick={() => setPrescriptionPreviewOpen(true)}
+                  >
+                    <Eye size={15} /> Preview
+                  </button>
+                  <button
+                    className="soft-button"
+                    type="button"
+                    disabled={completingVisit}
+                    onClick={cancelConsultation}
+                  >
+                    Cancel
+                  </button>
+                </div>
               </div>
               <div className="stepper" aria-label="Consultation steps">
                 {steps.map((name, index) => (
@@ -1563,6 +1628,72 @@ export default function ConsultationWorkspace({
               >
                 Apply to consultation
               </button>
+            </div>
+          </section>
+        </div>
+      )}
+      {prescriptionPreviewOpen && (
+        <div
+          className="template-library-overlay prescription-preview-overlay"
+          role="presentation"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) setPrescriptionPreviewOpen(false)
+          }}
+        >
+          <section
+            className="panel prescription-preview-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="prescription-preview-title"
+          >
+            <div className="panel-heading">
+              <div>
+                <span className="panel-kicker">PRESCRIPTION PREVIEW</span>
+                <h3 id="prescription-preview-title">Prescription</h3>
+              </div>
+              <div className="prescription-preview-toolbar">
+                <label className="prescription-preview-language">
+                  <span>Language</span>
+                  <select
+                    aria-label="Prescription language"
+                    value={prescriptionPreviewLanguage}
+                    onChange={(event) => setPrescriptionPreviewLanguage(
+                      normalizePrescriptionLanguage(event.target.value),
+                    )}
+                  >
+                    <option value="en">English</option>
+                    <option value="hi">Hindi</option>
+                    <option value="mr">Marathi</option>
+                  </select>
+                </label>
+                <button
+                  className="soft-button prescription-preview-print"
+                  type="button"
+                  onClick={() => window.print()}
+                >
+                  <Printer size={15} /> Print
+                </button>
+                <button
+                  className="icon-button small-icon"
+                  aria-label="Close prescription preview"
+                  onClick={() => setPrescriptionPreviewOpen(false)}
+                >
+                  <X size={17} />
+                </button>
+              </div>
+            </div>
+            <div className="prescription-preview-content">
+              <Suspense fallback={<p role="status">Loading prescription preview…</p>}>
+                <PrescriptionPdfDocument
+                  doctor={pdfDoctor}
+                  patient={pdfPatient}
+                  signatory={pdfSignatory}
+                  hospital={pdfHospital}
+                  language={normalizePrescriptionLanguage(prescriptionPreviewLanguage)}
+                  clinicalData={pdfClinicalData}
+                  labTests={investigations}
+                />
+              </Suspense>
             </div>
           </section>
         </div>

@@ -421,7 +421,7 @@ export function IPDDischargeForm({
     return () => {
       active = false;
     };
-  }, [admissionId, sessionRole]);
+  }, [activeAdmission?.patientId, admissionId, sessionRole]);
 
   useEffect(() => {
     let active = true;

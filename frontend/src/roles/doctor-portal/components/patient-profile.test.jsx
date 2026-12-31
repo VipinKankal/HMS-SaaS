@@ -1,8 +1,8 @@
 import '@testing-library/jest-dom/vitest';
 
+import { useLocation, MemoryRouter } from 'react-router-dom';
 import { it, vi, expect, describe, afterEach, beforeEach } from 'vitest';
-import { MemoryRouter, useLocation } from 'react-router-dom';
-import { render as renderComponent, screen, within, cleanup, fireEvent } from '@testing-library/react';
+import { screen, within, cleanup, fireEvent, render as renderComponent } from '@testing-library/react';
 
 import PatientProfile from './patient-profile';
 

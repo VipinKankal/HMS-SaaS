@@ -26,11 +26,6 @@ const PdfHeader = ({
               <span className="pdf-hospital-name-mr">{hospital.nameMr}</span>
             )}
           </h1>
-          {hospital.registrationNumber && (
-            <span className="pdf-reg-badge">
-              Reg No: {hospital.registrationNumber}
-            </span>
-          )}
         </div>
 
         {hospital.tagline && (
@@ -64,6 +59,12 @@ const PdfHeader = ({
           )}
         </div>
       </div>
+
+      {hospital.registrationNumber && (
+        <span className="pdf-reg-badge">
+          Reg No: {hospital.registrationNumber}
+        </span>
+      )}
     </div>
 
     {/* Document Title & Sub-branch Banner */}

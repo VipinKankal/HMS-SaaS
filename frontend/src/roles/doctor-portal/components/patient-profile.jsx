@@ -491,24 +491,46 @@ export default function PatientProfile({ patient, doctorProfile, onStartConsulta
               activeDocument.kind === 'prescription' ? 'Prescription Preview' : 'Lab Report'
             }
           >
-            <div className="panel-heading">
+            <div className="panel-heading" style={{
+              position: 'sticky',
+              top: 0,
+              zIndex: 1,
+              padding: '8px 14px',
+              borderBottom: '1px solid var(--border-subtle)',
+              background: 'var(--surface)',
+            }}>
               <h3>
                 {activeDocument.kind === 'prescription' ? 'Prescription Preview' : 'Lab Report'}
               </h3>
-              <div className="prescription-preview-toolbar">
-                <button className="soft-button" type="button" onClick={() => window.print()}>
-                  <Printer size={15} /> Print
+              <div className="prescription-preview-toolbar prescription-preview-actions"
+                style={{ gap: 6, flexWrap: 'nowrap' }}>
+                <button className="soft-button" type="button"
+                  style={{
+                    height: 28, minHeight: 28, padding: '0 8px', fontSize: '11px',
+                    gap: 6, whiteSpace: 'nowrap',
+                  }}
+                  onClick={() => window.print()}>
+                  <Printer size={13} /> Print
                 </button>
-                <button className="soft-button" type="button" onClick={() => window.print()}>
+                <button className="soft-button" type="button"
+                  style={{
+                    height: 28, minHeight: 28, padding: '0 8px', fontSize: '11px',
+                    gap: 6, whiteSpace: 'nowrap',
+                  }}
+                  onClick={() => window.print()}>
                   Download PDF
                 </button>
                 <button
                   className="icon-button small-icon"
                   type="button"
+                  style={{
+                    height: 28, minHeight: 28, padding: '0 8px', fontSize: '11px',
+                    gap: 6, whiteSpace: 'nowrap',
+                  }}
                   aria-label="Close document preview"
                   onClick={() => setActiveDocument(null)}
                 >
-                  <X size={17} />
+                  <X size={13} />
                 </button>
               </div>
             </div>

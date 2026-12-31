@@ -2005,6 +2005,10 @@ textarea:focus-visible {
   .prescription-preview-modal > .panel-heading {
     display: none !important;
   }
+
+  .prescription-preview-actions {
+    display: none !important;
+  }
 }
 
 .template-preview {

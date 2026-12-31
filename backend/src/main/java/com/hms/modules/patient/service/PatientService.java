@@ -12,6 +12,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.DateTimeException;
+import java.time.ZoneOffset;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -284,6 +285,7 @@ public class PatientService {
         UUID branchId = branchScope();
         PatientRequest registrationRequest = withRegistrationMode(
                 request, request.registrationMode() == null ? "STANDARD" : request.registrationMode());
+        validateRegistrationIdentity(registrationRequest, LocalDate.now(ZoneOffset.UTC));
         ZoneId zone = hospitalZone(organizationId, branchId);
         validateRegistration(registrationRequest, PatientAge.dateInZone(Instant.now(), zone));
         if ("STANDARD".equalsIgnoreCase(registrationRequest.registrationMode()) && branchId != null
@@ -322,6 +324,10 @@ public class PatientService {
         entity.setCreatedAt(now);
         entity.setUpdatedAt(now);
         Patient saved = repository.save(entity);
+        if (saved == null) {
+            throw new BusinessValidationException("PATIENT_SAVE_FAILED",
+                    "Patient could not be saved");
+        }
         auditService.record(AuditService.AuditEntry.of(
                 AUDIT_MODULE, "PATIENT_CREATE", AUDIT_ENTITY_TYPE, saved.getId()));
         return PatientMapper.toResponse(saved);
@@ -440,6 +446,23 @@ public class PatientService {
 
     private static String blankToNull(String value) {
         return value == null || value.isBlank() ? null : value;
+    }
+
+    private void validateRegistrationIdentity(PatientRequest request, LocalDate today) {
+        boolean emergency = "EMERGENCY".equalsIgnoreCase(request.registrationMode());
+        boolean standard = "STANDARD".equalsIgnoreCase(request.registrationMode());
+        if (!standard && !emergency) {
+            throw new BusinessValidationException("PATIENT_REGISTRATION_MODE_INVALID",
+                    "Registration mode must be STANDARD or EMERGENCY");
+        }
+        if (!PatientRegistrationRules.isValidRegistrationName(request.firstName(), !emergency)
+                || !PatientRegistrationRules.isValidRegistrationName(request.lastName(), false)
+                || request.middleName() != null && !request.middleName().isBlank()
+                        && !PatientRegistrationRules.isValidName(request.middleName())) {
+            throw new BusinessValidationException("PATIENT_NAME_INVALID",
+                    "Patient names must contain letters and valid name punctuation only");
+        }
+        validateDateOfBirth(request.dateOfBirth(), today);
     }
 
     private void validateRegistration(PatientRequest request, LocalDate today) {

@@ -1,5 +1,7 @@
 package com.hms.modules.caretemplate.dto.response;
 
+import java.math.BigDecimal;
+
 public record CareTemplateMedicineResponse(
         String medicineName,
         String dose,
@@ -7,5 +9,6 @@ public record CareTemplateMedicineResponse(
         Integer durationValue,
         String durationUnit,
         String foodTiming,
-        Integer sortOrder) {
+        Integer sortOrder,
+        BigDecimal quantity) {
 }

@@ -628,9 +628,6 @@ textarea:focus-visible {
   border: 1px solid #e7edef;
   border-radius: var(--radius);
   background: var(--surface);
-  box-shadow:
-    7px 7px 15px #cbd4d8,
-    -7px -7px 15px #ffffff;
 }
 
 .panel-heading {
@@ -671,6 +668,11 @@ textarea:focus-visible {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
+}
+
+.consult-topline-actions {
+  display: flex;
+  gap: 8px;
 }
 
 .demo-tag {
@@ -1915,6 +1917,94 @@ textarea:focus-visible {
 
 .template-preview-overlay {
   z-index: 41;
+}
+
+.prescription-preview-overlay {
+  z-index: 42;
+}
+
+.prescription-preview-modal {
+  width: min(100%, 900px);
+  height: min(100%);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  box-shadow: none;
+}
+
+.prescription-preview-content {
+  min-height: 0;
+  overflow: auto;
+  background: #f1f5f9;
+}
+
+.prescription-preview-content .pdf-document {
+  box-shadow: none;
+}
+
+.prescription-preview-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.prescription-preview-language {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted-foreground);
+  font-size: 10px;
+  font-weight: 650;
+}
+
+.prescription-preview-language select {
+  min-height: 34px;
+  padding: 0 9px;
+  border: 1px solid #d6e0e2;
+  border-radius: 8px;
+  color: var(--ink);
+  background: var(--surface);
+  font: inherit;
+}
+
+.prescription-preview-print {
+  min-height: 34px;
+  padding: 0 10px;
+  gap: 6px;
+}
+
+@media print {
+  body:has(.prescription-preview-modal) .consultation-embedded > main {
+    display: none !important;
+  }
+
+  body:has(.prescription-preview-modal) .portal-main {
+    width: 210mm !important;
+    min-width: 210mm !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  .prescription-preview-overlay,
+  .prescription-preview-modal,
+  .prescription-preview-content {
+    display: contents !important;
+    position: static !important;
+    width: auto !important;
+    height: auto !important;
+    max-width: none !important;
+    max-height: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    border: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+  }
+
+  .prescription-preview-modal > .panel-heading {
+    display: none !important;
+  }
 }
 
 .template-preview {

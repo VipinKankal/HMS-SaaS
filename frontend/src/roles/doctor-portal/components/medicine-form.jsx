@@ -8,7 +8,15 @@ import { Pill, Plus, Pencil, Trash2, ShieldCheck } from 'lucide-react'
 import SearchSuggestions from './search-suggestions'
 import { doses, durations, foodTimings, frequencies, medicineSuggestions } from './medicine-options'
 
-const emptyDraft = { name: '', dose: '', frequency: '', duration: '', unit: 'Days', foodTiming: '' }
+const emptyDraft = {
+  name: '',
+  dose: '',
+  frequency: '',
+  duration: '',
+  unit: 'Days',
+  foodTiming: '',
+  quantity: '',
+}
 export default function MedicineForm({ medicines, onChange }) {
   const [draft, setDraft] = useState(emptyDraft)
   const [editingId, setEditingId] = useState(null)
@@ -24,6 +32,8 @@ export default function MedicineForm({ medicines, onChange }) {
       !draft.dose.trim() ||
       !draft.frequency.trim() ||
       !draft.foodTiming ||
+      !Number.isFinite(Number(draft.quantity)) ||
+      Number(draft.quantity) <= 0 ||
       !Number.isInteger(Number(draft.duration)) ||
       Number(draft.duration) < 1
     )
@@ -127,32 +137,62 @@ export default function MedicineForm({ medicines, onChange }) {
               Morning · afternoon · night
             </small>
           </div>
+          <div className="medicine-four-column-row">
+            <label className="medicine-field" htmlFor="medicine-duration">
+              <span>Duration</span>
+              <input
+                id="medicine-duration"
+                type="number"
+                min="1"
+                max="999"
+                step="1"
+                value={draft.duration}
+                onChange={(event) => update('duration', event.target.value)}
+                placeholder="e.g. 3"
+                required
+              />
+            </label>
+            <label className="medicine-field" htmlFor="medicine-duration-unit">
+              <span>Unit</span>
+              <select
+                id="medicine-duration-unit"
+                aria-label="Duration unit"
+                value={draft.unit}
+                onChange={(event) => update('unit', event.target.value)}
+              >
+                <option>Days</option>
+                <option>Weeks</option>
+                <option>Months</option>
+              </select>
+            </label>
+            <label className="medicine-field" htmlFor="medicine-quantity">
+              <span>Qty</span>
+              <input
+                id="medicine-quantity"
+                type="number"
+                min="0.001"
+                max="999999999.999"
+                step="0.001"
+                value={draft.quantity}
+                onChange={(event) => update('quantity', event.target.value)}
+                placeholder="e.g. 10"
+                required
+              />
+            </label>
+            <label className="medicine-field" htmlFor="medicine-food">
+              <span>Food timing</span>
+              <select
+                id="medicine-food"
+                value={draft.foodTiming}
+                onChange={(event) => update('foodTiming', event.target.value)}
+                required
+              >
+                <option value="">Select timing</option>
+                {foodTimings.map((timing) => <option key={timing}>{timing}</option>)}
+              </select>
+            </label>
+          </div>
           <div className="medicine-field-group">
-            <div className="medicine-field">
-              <span id="medicine-duration-label">Duration</span>
-              <div className="medicine-duration-inputs">
-                <input
-                  aria-labelledby="medicine-duration-label"
-                  type="number"
-                  min="1"
-                  max="999"
-                  step="1"
-                  value={draft.duration}
-                  onChange={(event) => update('duration', event.target.value)}
-                  placeholder="e.g. 3"
-                  required
-                />
-                <select
-                  aria-label="Duration unit"
-                  value={draft.unit}
-                  onChange={(event) => update('unit', event.target.value)}
-                >
-                  <option>Days</option>
-                  <option>Weeks</option>
-                  <option>Months</option>
-                </select>
-              </div>
-            </div>
             <div className="medicine-presets" aria-label="Duration suggestions">
               {durations.map((item) => (
                 <button
@@ -177,18 +217,6 @@ export default function MedicineForm({ medicines, onChange }) {
               ))}
             </div>
           </div>
-          <label className="medicine-field" htmlFor="medicine-food">
-            <span>Food timing</span>
-            <select
-              id="medicine-food"
-              value={draft.foodTiming}
-              onChange={(event) => update('foodTiming', event.target.value)}
-              required
-            >
-              <option value="">Select timing</option>
-              {foodTimings.map((timing) => <option key={timing}>{timing}</option>)}
-            </select>
-          </label>
         </div>
         <div className="medicine-form-actions">
           {editingId && (
@@ -218,7 +246,7 @@ export default function MedicineForm({ medicines, onChange }) {
               <strong>{medicine.name}</strong>
               <small>
                 {medicine.dose} · {medicine.frequency} · {medicine.duration} {medicine.unit} ·{' '}
-                {medicine.foodTiming}
+                {medicine.foodTiming} · Qty {medicine.quantity || '—'}
               </small>
             </div>
             <button
@@ -232,6 +260,7 @@ export default function MedicineForm({ medicines, onChange }) {
                   duration: medicine.duration,
                   unit: medicine.unit,
                   foodTiming: medicine.foodTiming,
+                  quantity: medicine.quantity == null ? '' : String(medicine.quantity),
                 })
                 setEditingId(medicine.id)
               }}

@@ -43,5 +43,25 @@ const navData = [
     path: '/lab-report-pdf',
     icon: icon('ic-pdf'),
   },
+    {
+    title: 'Patient profile',
+    path: '/patient-profile',
+    icon: icon('ic-user'),
+  },
+  {
+    title: 'IPD Admission',
+    path: '/ipd-admission',
+    icon: icon('ic-user'),
+  },
+  {
+    title: 'IPD Discharge',
+    path: '/ipd-discharge',
+    icon: icon('ic-user'),
+  },
+  {
+    title: 'IPD Transfer',
+    path: '/ipd-transfer',
+    icon: icon('ic-user'),
+  }
 ];
 export { navData };

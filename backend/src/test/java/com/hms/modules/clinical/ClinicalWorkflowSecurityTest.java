@@ -8,6 +8,7 @@ import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 import com.hms.modules.clinical.dto.request.ConsultationRequest;
+import com.hms.modules.clinical.dto.request.ConsultationMedicineRequest;
 import com.hms.modules.clinical.dto.request.DiagnosisRequest;
 import com.hms.modules.clinical.entity.Consultation;
 import com.hms.modules.clinical.entity.DiagnosisMaster;
@@ -75,6 +76,32 @@ class ClinicalWorkflowSecurityTest {
         var prescriptions = new PrescriptionService(repository, items, access, mock(com.hms.modules.opd.service.NumberingService.class));
         assertThatThrownBy(() -> prescriptions.activate(id)).isInstanceOf(InvalidStateTransitionException.class);
         verify(repository, never()).save(any());
+    }
+    @Test void consultationMedicineQuantityIsPersistedAndReturned() {
+        var prescriptions = mock(PrescriptionRepository.class);
+        var items = mock(PrescriptionItemRepository.class);
+        var numbering = mock(com.hms.modules.opd.service.NumberingService.class);
+        var visit = BeanUtils.instantiateClass(OpdVisit.class);
+        visit.setPatientId(UUID.randomUUID());
+        visit.setDoctorId(UUID.randomUUID());
+        visit.setOrganizationId(UUID.randomUUID());
+        visit.setBranchId(UUID.randomUUID());
+        when(access.requireVisit(visitId, "CONSULTATION_CREATE")).thenReturn(visit);
+        when(prescriptions.findByOpdVisitId(visitId)).thenReturn(List.of());
+        when(prescriptions.save(any())).thenAnswer(call -> {
+            Prescription saved = call.getArgument(0);
+            saved.setId(id);
+            return saved;
+        });
+        when(items.save(any())).thenAnswer(call -> call.getArgument(0));
+        var service = new PrescriptionService(prescriptions, items, access, numbering);
+        var quantity = new java.math.BigDecimal("10.500");
+
+        var result = service.saveConsultationMedicines(visitId, List.of(new ConsultationMedicineRequest(
+                "Medicine", "1 tablet", "1-0-0", 5, "Days", "After food", null, quantity)), false);
+
+        assertThat(result).singleElement().extracting("quantity").isEqualTo(quantity);
+        verify(items).save(argThat(item -> quantity.equals(item.getQuantity())));
     }
     @Test void diagnosisSnapshotsComeFromMasterAndPatientFromVisit() {
         var repository = mock(DiagnosisRepository.class); var masters = mock(DiagnosisMasterRepository.class);

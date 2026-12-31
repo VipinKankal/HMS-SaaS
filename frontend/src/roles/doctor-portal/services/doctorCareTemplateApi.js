@@ -41,6 +41,7 @@ function toTemplateMedicine(medicine, templateId, index) {
     durationValue: medicine.durationValue ?? '',
     durationUnit: medicine.durationUnit || 'DAYS',
     foodTiming: foodTimingLabels[medicine.foodTiming] || medicine.foodTiming || '',
+    quantity: medicine.quantity == null ? '' : String(medicine.quantity),
     sortOrder: medicine.sortOrder ?? index,
   };
 }
@@ -78,6 +79,9 @@ function toRequest(template) {
       durationUnit: medicine.durationValue === '' ? null : medicine.durationUnit,
       foodTiming: foodTimingValues[medicine.foodTiming] || medicine.foodTiming || null,
       sortOrder,
+      quantity: medicine.quantity === '' || medicine.quantity == null
+        ? null
+        : Number(medicine.quantity),
     })),
   };
 }

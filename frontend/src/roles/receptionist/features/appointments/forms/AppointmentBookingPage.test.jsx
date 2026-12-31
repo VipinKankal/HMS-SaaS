@@ -488,10 +488,17 @@ describe('AppointmentBookingPage', () => {
   });
 
   it('allows submitting a doctor time already used by another patient', async () => {
+    const futureDate = new Date();
+    futureDate.setDate(futureDate.getDate() + 1);
+    const appointmentDate = [
+      futureDate.getFullYear(),
+      String(futureDate.getMonth() + 1).padStart(2, '0'),
+      String(futureDate.getDate()).padStart(2, '0'),
+    ].join('-');
     mocks.fetchAppointmentList.mockResolvedValue({
       content: [{
         id: 'existing-appointment',
-        scheduledStartAt: '2026-12-29T11:00:00+05:30',
+        scheduledStartAt: `${appointmentDate}T11:00:00+05:30`,
         status: 'BOOKED',
         doctorId: 'doctor-cardio',
       }],
@@ -501,7 +508,7 @@ describe('AppointmentBookingPage', () => {
     await chooseDoctor();
 
     fireEvent.change(screen.getByLabelText('Appointment date'), {
-      target: { value: '2026-12-29' },
+      target: { value: appointmentDate },
     });
     fireEvent.change(screen.getByLabelText('Appointment time'), {
       target: { value: '11:00 AM' },
@@ -513,7 +520,7 @@ describe('AppointmentBookingPage', () => {
     expect(mocks.createAppointment).toHaveBeenCalledWith(expect.objectContaining({
       patientId: 'patient-1',
       doctorId: 'doctor-cardio',
-      appointmentDate: '2026-12-29',
+      appointmentDate,
       appointmentTime: '11:00',
     }));
   });

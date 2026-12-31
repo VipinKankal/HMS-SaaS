@@ -1,5 +1,7 @@
 import React from 'react';
 
+import HospitalLogo from './HospitalLogo';
+
 const valueOrFallback = (value) => value || '—';
 
 const PdfHeader = ({
@@ -12,15 +14,7 @@ const PdfHeader = ({
   <header className="pdf-header">
     {/* Brand Row */}
     <div className="pdf-hospital-brand">
-      {hospital.logo && (
-        <div className="pdf-hospital-logo-wrap">
-          <img
-            className="pdf-hospital-logo"
-            src={hospital.logo}
-            alt={`${hospital.name || 'Hospital'} logo`}
-          />
-        </div>
-      )}
+      <HospitalLogo key={hospital.logo || hospital.name} hospital={hospital} />
 
       <div className="pdf-hospital-info">
         <div className="pdf-hospital-title-row">

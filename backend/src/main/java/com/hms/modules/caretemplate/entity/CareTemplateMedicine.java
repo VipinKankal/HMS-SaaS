@@ -9,6 +9,7 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
 
+import java.math.BigDecimal;
 import java.util.UUID;
 
 @Entity
@@ -40,6 +41,9 @@ public class CareTemplateMedicine {
     @Column(name = "food_timing", length = 20)
     private String foodTiming;
 
+    @Column(precision = 12, scale = 3)
+    private BigDecimal quantity;
+
     @Column(name = "sort_order", nullable = false)
     private Integer sortOrder;
 
@@ -64,6 +68,8 @@ public class CareTemplateMedicine {
     public void setDurationUnit(String durationUnit) { this.durationUnit = durationUnit; }
     public String getFoodTiming() { return foodTiming; }
     public void setFoodTiming(String foodTiming) { this.foodTiming = foodTiming; }
+    public BigDecimal getQuantity() { return quantity; }
+    public void setQuantity(BigDecimal quantity) { this.quantity = quantity; }
     public Integer getSortOrder() { return sortOrder; }
     public void setSortOrder(Integer sortOrder) { this.sortOrder = sortOrder; }
 }

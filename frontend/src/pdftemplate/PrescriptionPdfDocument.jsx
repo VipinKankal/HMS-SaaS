@@ -1,9 +1,15 @@
+import '@fontsource/tiro-devanagari-hindi/400.css';
+import '@fontsource/tiro-devanagari-marathi/400.css';
 import './prescription-pdf-template.css';
 
 import React, { useRef, useMemo, useState, useEffect, useLayoutEffect } from 'react';
 
 import PdfHeader from './PrescriptionPdfHeader';
 import PdfFooter from './PrescriptionPdfFooter';
+import {
+  localizePrescriptionMedicine,
+  normalizePrescriptionLanguage,
+} from './prescriptionLocalization';
 
 const defaultHospital = {
   name: 'Gajanan Hospital',
@@ -19,7 +25,6 @@ const defaultHospital = {
   closingTime: '09:00 PM',
   weeklyOff: 'Sunday (Emergency Open)',
   emergencyAvailability: '24 x 7 Available',
-  logo: '/assets/hospital-logo.png',
 };
 
 const demoDoctor = {
@@ -112,7 +117,7 @@ const demoClinicalData = {
       freqSub: '(रोजी)',
       qty: '30',
       timingMr: '1 - गोळी सकाळी, ( नाश्त्यापूर्वी )',
-    },  
+    },
     {
       name: 'JAKSEAS TAB',
       composition: 'TOFACITINIB 5 MG',
@@ -217,7 +222,6 @@ const demoClinicalData = {
       urgency: 'Routine',
       notes: 'Periodic metabolic check',
     },
-    
   ],
   followUpLabel: 'फेरतपासणी : 30-December-2026 बुधवार',
   advice: [
@@ -231,7 +235,11 @@ const buildPages = ({ medications = [], labTests = [], clinicalNotes }) => [
     pageId: 'page-1',
     isFirstPage: true,
     showClinicalSummary: Boolean(
-      clinicalNotes && (clinicalNotes.diagnosis || clinicalNotes.chiefComplaints)
+      clinicalNotes && (
+        clinicalNotes.diagnosis
+        || clinicalNotes.chiefComplaints
+        || clinicalNotes.examination
+      )
     ),
     medications,
     rxStartIndex: 0,
@@ -243,11 +251,11 @@ const buildPages = ({ medications = [], labTests = [], clinicalNotes }) => [
 const normalizeLabTests = (items = []) =>
   items.map((item) => {
     if (typeof item === 'string') return { testName: item };
-    const sourceLabel = ({
+    const sourceLabel = {
       IN_HOUSE: '(In-house)',
       EXTERNAL: '(External)',
       CUSTOM: '(Custom)',
-    })[item.source];
+    }[item.source];
     return {
       ...item,
       testName: item.testName || item.name,
@@ -355,17 +363,30 @@ const PdfDocument = ({
   signatory = 'Dr. Aarav Kulkarni (MD Medicine)',
   clinicalData,
   labTests: providedLabTests,
+  language,
+  demoPreview = false,
   pdfUrl,
   children,
 } = {}) => {
-  const pdfClinicalData = clinicalData
-    ?? (providedLabTests === undefined ? demoClinicalData : {});
+  const pdfClinicalData = clinicalData ?? (demoPreview ? demoClinicalData : {});
   const {
     clinicalNotes,
-    medications = [],
+    medications: sourceMedications = [],
     advice = [],
     followUpLabel,
+    followUpDate,
+    nextVisitDate,
+    followUpTime,
+    nextVisitTime,
   } = pdfClinicalData;
+  const normalizedLanguage = normalizePrescriptionLanguage(language);
+  const medications = useMemo(
+    () =>
+      sourceMedications.map((medicine) =>
+        localizePrescriptionMedicine(medicine, normalizedLanguage)
+      ),
+    [normalizedLanguage, sourceMedications]
+  );
   const labTests = useMemo(
     () => normalizeLabTests(providedLabTests ?? pdfClinicalData.labTests ?? []),
     [pdfClinicalData.labTests, providedLabTests]
@@ -420,9 +441,7 @@ const PdfDocument = ({
       return undefined;
     }
 
-    const pageElements = pagesWrapperRef.current?.querySelectorAll(
-      '[data-pdf-page]'
-    );
+    const pageElements = pagesWrapperRef.current?.querySelectorAll('[data-pdf-page]');
     if (!pageElements || pageElements.length !== pageLayout.length) return undefined;
 
     for (let pageIndex = 0; pageIndex < pageElements.length; pageIndex += 1) {
@@ -432,9 +451,7 @@ const PdfDocument = ({
       if (!content) continue;
 
       const contentRect = content.getBoundingClientRect();
-      const footerTop = footer
-        ? footer.getBoundingClientRect().top
-        : contentRect.bottom;
+      const footerTop = footer ? footer.getBoundingClientRect().top : contentRect.bottom;
       const pageZoom = Number.parseFloat(window.getComputedStyle(pageEl).zoom);
       const safetyGap = 40 * (Number.isFinite(pageZoom) && pageZoom > 0 ? pageZoom : 1);
       const effectiveBottom = footerTop - safetyGap;
@@ -455,8 +472,7 @@ const PdfDocument = ({
         const labSection = overflowingItem.closest('.pdf-lab-card');
         if (
           labSection &&
-          labSection.getBoundingClientRect().height <=
-            effectiveBottom - contentRect.top + 0.5
+          labSection.getBoundingClientRect().height <= effectiveBottom - contentRect.top + 0.5
         ) {
           type = 'lab-section';
         }
@@ -485,8 +501,6 @@ const PdfDocument = ({
     return undefined;
   }, [activeLayout, children, initialPages, measurementVersion, pageLayout]);
 
-
-
   const resolvedPdfUrl = useMemo(() => {
     if (pdfUrl) return pdfUrl;
     const params = new URLSearchParams();
@@ -497,7 +511,7 @@ const PdfDocument = ({
   }, [doctor?.appointmentId, patient?.uhid, pdfUrl]);
 
   return (
-    <div className="pdf-viewer-stage">
+    <div className="prescription-document pdf-viewer-stage" lang={normalizedLanguage}>
       <div className="pdf-pages-wrapper" ref={pagesWrapperRef}>
         {pageLayout.map((page, pageIndex) => {
           const isLastPage = pageIndex === pageLayout.length - 1;
@@ -538,24 +552,33 @@ const PdfDocument = ({
                             </strong>
                           </p>
                         )}
+                        {clinicalNotes.examination && (
+                          <p className="pdf-rx-clinical-row">
+                            <span className="pdf-rx-clinical-label">Clinical note :</span>
+                            <span
+                              className="pdf-rx-clinical-value"
+                              dangerouslySetInnerHTML={{ __html: clinicalNotes.examination }}
+                            />
+                          </p>
+                        )}
                       </section>
                     )}
 
-                    {page.medications.length > 0 && (
-                      <section className="pdf-content-section pdf-rx-sheet-section">
-                        <div className="pdf-rx-columns-head">
-                          <div className="pdf-rx-col-med">
-                            <RxLogoBadge />
-                            <span className="pdf-rx-col-title">
-                              Medicine
-                              {page.rxStartIndex > 0 ? ' (Continued)' : ''}
-                            </span>
-                          </div>
-                          <div className="pdf-rx-col-dosage">Dosage</div>
-                          <div className="pdf-rx-col-freq">Freq - Duration</div>
-                          <div className="pdf-rx-col-qty">Qty</div>
+                    <section className="pdf-content-section pdf-rx-sheet-section">
+                      <div className="pdf-rx-columns-head">
+                        <div className="pdf-rx-col-med">
+                          <RxLogoBadge />
+                          <span className="pdf-rx-col-title">
+                            Medicine
+                            {page.rxStartIndex > 0 ? ' (Continued)' : ''}
+                          </span>
                         </div>
+                        <div className="pdf-rx-col-dosage">Dosage</div>
+                        <div className="pdf-rx-col-freq">Freq - Duration</div>
+                        <div className="pdf-rx-col-qty">Qty</div>
+                      </div>
 
+                      {page.medications.length > 0 && (
                         <div className="pdf-rx-sheet-list">
                           {page.medications.map((med, idx) => {
                             const itemNo = page.rxStartIndex + idx + 1;
@@ -579,11 +602,13 @@ const PdfDocument = ({
                                           </span>
                                         </div>
                                       )}
-                                      {(med.timingMr || med.instructions) && (
+                                      {med.timingText && (
                                         <div className="pdf-rx-timing-line">
-                                          <span className="pdf-rx-timing-label">वेळ :</span>
+                                          <span className="pdf-rx-timing-label">
+                                            {med.timingLabel} :
+                                          </span>
                                           <span className="pdf-rx-timing-text">
-                                            {med.timingMr || med.instructions}
+                                            {med.timingText}
                                           </span>
                                         </div>
                                       )}
@@ -599,14 +624,14 @@ const PdfDocument = ({
                                     )}
                                   </div>
 
-                                  <div className="pdf-rx-entry-qty">{med.qty || '—'}</div>
+                                  <div className="pdf-rx-entry-qty">{med.qty ?? '—'}</div>
                                 </div>
                               </div>
                             );
                           })}
                         </div>
-                      </section>
-                    )}
+                      )}
+                    </section>
 
                     {page.labTests.length > 0 && (
                       <section className="pdf-content-section pdf-lab-card">
@@ -652,9 +677,14 @@ const PdfDocument = ({
                 pageNumber={pageIndex + 1}
                 totalPages={pageLayout.length}
                 signatory={signatory}
+                followUpDate={isLastPage ? (followUpDate || nextVisitDate) : ''}
+                nextVisitDate={isLastPage ? nextVisitDate : ''}
+                followUpTime={isLastPage ? (followUpTime || nextVisitTime) : ''}
+                nextVisitTime={isLastPage ? nextVisitTime : ''}
                 followUpLabel={isLastPage ? followUpLabel : ''}
                 advice={isLastPage ? advice : []}
                 pdfUrl={resolvedPdfUrl}
+                language={normalizedLanguage}
               />
             </div>
           );

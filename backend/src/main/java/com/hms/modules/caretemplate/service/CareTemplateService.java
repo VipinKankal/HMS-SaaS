@@ -103,6 +103,7 @@ public class CareTemplateService {
         medicine.setDurationValue(request.durationValue());
         medicine.setDurationUnit(request.durationUnit());
         medicine.setFoodTiming(request.foodTiming());
+        medicine.setQuantity(request.quantity());
         medicine.setSortOrder(request.sortOrder());
         return medicine;
     }
@@ -121,7 +122,8 @@ public class CareTemplateService {
                                 Comparator.nullsLast(Comparator.naturalOrder())))
                         .map(medicine -> new CareTemplateMedicineResponse(medicine.getMedicineName(),
                                 medicine.getDose(), medicine.getFrequency(), medicine.getDurationValue(),
-                                medicine.getDurationUnit(), medicine.getFoodTiming(), medicine.getSortOrder()))
+                                medicine.getDurationUnit(), medicine.getFoodTiming(), medicine.getSortOrder(),
+                                medicine.getQuantity()))
                         .toList(),
                 template.getCreatedAt(), template.getUpdatedAt());
     }

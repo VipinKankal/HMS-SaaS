@@ -1,5 +1,7 @@
 package com.hms.modules.clinical.dto.response;
 
+import java.math.BigDecimal;
+
 public record ConsultationMedicineResponse(
         String name,
         String dose,
@@ -7,5 +9,6 @@ public record ConsultationMedicineResponse(
         Integer duration,
         String durationUnit,
         String foodTiming,
-        String notes
+        String notes,
+        BigDecimal quantity
 ) { }

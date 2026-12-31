@@ -137,7 +137,7 @@
   font-size: 13.5pt;
   font-weight: 600;
   color: var(--primary-teal);
-  font-family: 'Noto Sans Devanagari', 'Mangal', sans-serif;
+  font-family: 'Tiro Devanagari Marathi', 'Noto Sans Devanagari', 'Mangal', sans-serif;
 }
 
 .pdf-reg-badge {
@@ -455,8 +455,17 @@
 
 .pdf-footer-advice {
   margin: 0;
+  color: #161617;
+  font-weight: 700;
+}
+
+.pdf-footer-advice strong {
+  color: #161617;
+}
+
+.pdf-footer-advice ul {
+  margin: 2px 0 0;
   padding-left: 14px;
-  color: var(--text-muted);
 }
 
 .pdf-footer-advice li {
@@ -564,39 +573,54 @@
 }
 
 .pdf-rx-diagnosis-row,
-.pdf-rx-co-row {
+.pdf-rx-co-row,
+.pdf-rx-clinical-row {
   margin: 2px 0;
   font-size: 8pt;
   line-height: 1.35;
 }
 
 .pdf-rx-diag-label,
-.pdf-rx-co-label {
+.pdf-rx-co-label,
+.pdf-rx-clinical-label {
   color: #1e3a8a;
   font-weight: 700;
   margin-right: 6px;
 }
 
 .pdf-rx-diag-value,
-.pdf-rx-co-value {
+.pdf-rx-co-value,
+.pdf-rx-clinical-value {
   color: #0f172a;
   font-weight: 700;
   letter-spacing: 0.01em;
+}
+
+.pdf-rx-clinical-value p {
+  display: inline;
+  margin: 0;
 }
 
 .pdf-rx-sheet-section {
   width: 100%;
 }
 
-.pdf-rx-columns-head {
+/* Updated Column Widths: Medicine 62%, Dosage 11%, Freq - Duration 19%, Qty 8% */
+.pdf-rx-columns-head,
+.pdf-rx-entry-main {
   display: grid;
-  grid-template-columns: minmax(0, 1.85fr) minmax(0, 0.7fr) minmax(0, 1.05fr) minmax(0, 0.45fr);
+  grid-template-columns: minmax(0, 62%) minmax(0, 11%) minmax(0, 19%) minmax(0, 8%);
+  width: 100%;
+  align-items: start;
+  gap: 0;
+}
+
+.pdf-rx-columns-head {
   align-items: end;
-  gap: 8px;
   padding: 4px 4px 6px;
   border-bottom: 1px solid #cbd5e1;
-  font-size: 8.2pt;
-  font-weight: 700;
+  font-size: 9.2pt;
+  font-weight: 600;
   color: #1e293b;
 }
 
@@ -625,13 +649,6 @@
   page-break-inside: avoid;
 }
 
-.pdf-rx-entry-main {
-  display: grid;
-  grid-template-columns: minmax(0, 1.85fr) minmax(0, 0.7fr) minmax(0, 1.05fr) minmax(0, 0.45fr);
-  align-items: start;
-  gap: 8px;
-}
-
 .pdf-rx-entry-left {
   display: flex;
   align-items: flex-start;
@@ -654,10 +671,11 @@
 
 .pdf-rx-med-title {
   font-size: 8.8pt;
-  font-weight: 700;
+  font-weight: 500;
   color: #0f172a;
   text-transform: uppercase;
   line-height: 1.25;
+  overflow-wrap: anywhere;
 }
 
 .pdf-rx-comp-line {
@@ -674,53 +692,67 @@
 
 .pdf-rx-comp-text {
   color: #0f172a;
-  font-weight: 600;
+  font-weight: 500;
   text-transform: uppercase;
   overflow-wrap: anywhere;
 }
 
+/* Updated Timing Line: clean inline wrap to prevent orphan labels */
 .pdf-rx-timing-line {
   margin-top: 2px;
   padding-left: 10px;
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: 14px;
+  gap: 4px;
+  row-gap: 2px;
   font-size: 7.8pt;
   line-height: 1.3;
   color: #0f172a;
   font-family: 'Noto Sans Devanagari', 'Mangal', sans-serif;
 }
 
+.prescription-document:lang(hi) .pdf-rx-timing-line,
+.prescription-document:lang(hi) .pdf-rx-entry-freq {
+  font-family: 'Tiro Devanagari Hindi', 'Noto Sans Devanagari', 'Mangal', sans-serif;
+}
+
+.prescription-document:lang(mr) .pdf-rx-timing-line,
+.prescription-document:lang(mr) .pdf-rx-entry-freq {
+  font-family: 'Tiro Devanagari Marathi', 'Noto Sans Devanagari', 'Mangal', sans-serif;
+}
+
 .pdf-rx-timing-label {
-  font-weight: 700;
+  font-weight: 500;
   flex: 0 0 auto;
+  white-space: nowrap;
 }
 
 .pdf-rx-timing-text {
-  flex: 1 1 auto;
+  flex: 1 1 180px;
   min-width: 0;
-  font-weight: 600;
-  overflow-wrap: anywhere;
+  font-weight: 500;
+  overflow-wrap: break-word;
+  word-break: normal;
 }
 
 .pdf-rx-entry-dosage {
   min-width: 0;
   text-align: center;
   font-size: 8.5pt;
-  font-weight: 700;
+  font-weight: 500;
   color: #0f172a;
   padding-top: 2px;
-  overflow-wrap: anywhere;
+  white-space: nowrap;
 }
 
 .pdf-rx-entry-freq {
   min-width: 0;
   text-align: center;
   font-size: 8pt;
-  font-weight: 600;
+  font-weight: 500;
   color: #0f172a;
-  line-height: 1.25;
+  line-height: 1.2;
   padding-top: 2px;
   font-family: 'Noto Sans Devanagari', 'Mangal', sans-serif;
   overflow-wrap: anywhere;
@@ -740,7 +772,7 @@
   font-weight: 700;
   color: #0f172a;
   padding-top: 2px;
-  overflow-wrap: anywhere;
+  white-space: nowrap;
 }
 
 .pdf-rx-logo-badge {
@@ -786,7 +818,6 @@
 }
 
 @media screen and (max-width: 540px) {
-
   .pdf-document,
   .pdf-back-to-back {
     zoom: 0.43;
@@ -794,7 +825,6 @@
 }
 
 /* ================= SHARED A4 PAGE GEOMETRY ================= */
-/* Preview and printed output use the same physical page dimensions and spacing. */
 .pdf-document,
 .pdf-back-to-back {
   --pdf-width: 210mm;
@@ -824,8 +854,7 @@
   -webkit-print-color-adjust: exact;
 }
 
-/* Compact spacing is shared by screen preview and print.
-   These values match the existing print layout, instead of shrinking only at print time. */
+/* Compact spacing shared by screen preview and print */
 .pdf-top-accent { margin-bottom: 3mm; }
 .pdf-hospital-brand { padding-bottom: 4px; }
 .pdf-title-banner { margin-bottom: 4px; padding: 4px 8px; }
@@ -907,8 +936,38 @@
     page-break-after: auto;
   }
 
+  .pdf-rx-columns-head {
+    break-inside: avoid;
+    page-break-inside: avoid;
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+
+  .pdf-rx-entry,
+  .pdf-rx-entry-main {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
   * {
     print-color-adjust: exact !important;
     -webkit-print-color-adjust: exact !important;
   }
+}
+
+.pdf-rx-logo-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  flex: 0 0 24px;
+  margin-top: 4px; /* ज़रूरत हो तो 6px–8px करें */
+}
+
+.pdf-rx-col-title{
+  font-size: 8.5pt;
+  font-weight: 600;
+  color: #1e293b;
+  margin-top: 30px; 
 }

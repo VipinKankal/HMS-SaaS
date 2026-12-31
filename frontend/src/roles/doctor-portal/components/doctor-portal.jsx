@@ -849,6 +849,10 @@ export default function DoctorPortal() {
     setConsultationPatient(null);
     setConsultationAppointment(null);
   };
+  const openPatientHistory = (patient) => {
+    setSelectedPatient(patient);
+    navigate('Patient History');
+  };
   const startConsultation = async (patient, type, appointment) => {
     if (!appointment?.appointmentId) {
       notify('Choose an assigned appointment to start a consultation.');
@@ -1255,7 +1259,7 @@ export default function DoctorPortal() {
                     placeholder="Name, mobile, ID or UHID"
                   />
                 </div>
-                <PatientTable patients={patientPagination.items} onSelect={setSelectedPatient} />
+                <PatientTable patients={patientPagination.items} onSelect={openPatientHistory} />
                 <ListPagination
                   pagination={patientPagination}
                   itemLabel="patients"
@@ -1266,9 +1270,9 @@ export default function DoctorPortal() {
             </>
           )}
           {section === 'Patient History' &&
-            (patients[0] ? (
+            ((selectedPatient || patients[0]) ? (
               <PatientProfile
-                patient={patients[0]}
+                patient={selectedPatient || patients[0]}
                 onStartConsultation={() => navigate('Consultations')}
               />
             ) : (

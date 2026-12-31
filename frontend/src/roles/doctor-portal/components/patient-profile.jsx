@@ -1,9 +1,9 @@
 'use client';
 
-import { useState, useEffect } from 'react'
-import { ChevronLeft, ShieldCheck, Stethoscope, CalendarDays, ChevronRight } from 'lucide-react'
+import { useState, useEffect } from 'react';
+import { ChevronLeft, ShieldCheck, Stethoscope, CalendarDays, ChevronRight } from 'lucide-react';
 
-const visitsPerPage = 3
+const visitsPerPage = 5;
 
 const visits = [
   {
@@ -113,25 +113,25 @@ const visits = [
   },
 ];
 export default function PatientProfile({ patient, onStartConsultation }) {
-  const [currentPage, setCurrentPage] = useState(1)
+  const [currentPage, setCurrentPage] = useState(1);
 
   useEffect(() => {
-    setCurrentPage(1)
-  }, [patient])
+    setCurrentPage(1);
+  }, [patient]);
 
   if (!patient) {
-    return <p className="portal-empty">No patient history is available yet.</p>
+    return <p className="portal-empty">No patient history is available yet.</p>;
   }
 
-  const totalPages = Math.ceil(visits.length / visitsPerPage)
-  const firstVisitIndex = (currentPage - 1) * visitsPerPage
-  const visibleVisits = visits.slice(firstVisitIndex, firstVisitIndex + visitsPerPage)
-  const lastVisitIndex = Math.min(firstVisitIndex + visibleVisits.length, visits.length)
+  const totalPages = Math.ceil(visits.length / visitsPerPage);
+  const firstVisitIndex = (currentPage - 1) * visitsPerPage;
+  const visibleVisits = visits.slice(firstVisitIndex, firstVisitIndex + visitsPerPage);
+  const lastVisitIndex = Math.min(firstVisitIndex + visibleVisits.length, visits.length);
 
   return (
     <div className="history-page">
       <div className="patient-profile-heading">
-        <p className="portal-kicker">YOUR PATIENTS / PATIENT HISTORY</p> 
+        <p className="portal-kicker">YOUR PATIENTS / PATIENT HISTORY</p>
         <button className="portal-row-button-ph" onClick={onStartConsultation}>
           <Stethoscope size={14} /> Start consultation
         </button>
@@ -147,43 +147,29 @@ export default function PatientProfile({ patient, onStartConsultation }) {
                 .join('')}
             </span>
             <div className="patient-profile-name">
-              <div className="patient-profile-name">
-                <h3>{patient.name || 'Patient'}</h3>
+              <h3
+                style={{
+                  display: 'flex',
+                  alignItems: 'flex-start',
+                  justifyContent: 'flex-start',
+                  gap: '6px',
+                  margin: 0,
+                  fontSize: '10px',
+                }}
+              >
+                <>{patient.name || 'Patient'}</>
+                <ShieldCheck size={10} style={{ color: '#197b74', flexShrink: 0, margin: 0 }} />
+              </h3>
+              <p style={{ fontSize: '10px', margin: 0 }}>
+                {patient.id || '—'}
+                <span> · </span>
+                {patient.age ?? '—'} years
+                <span> · </span>
+                {patient.gender || '—'}
+              </p>
+            </div>
+          </div>
 
-                <p>
-                  {patient.id || '—'}
-                  <span> · </span>
-                  {patient.age ?? '—'} years
-                  <span> · </span>
-                  {patient.gender || '—'}
-                </p>
-              </div>
-            </div>
-            <div className="history-record-label">
-              <ShieldCheck size={16} /> Patient record
-            </div>
-          </div>
-          <div className="patient-profile-meta">
-            <span>
-              <small>DEPARTMENT</small>
-              <b>{patient.department || '—'}</b>
-            </span>
-            <span>
-              <small>LAST VISIT</small>
-              <b>{patient.lastVisit || '—'}</b>
-            </span>
-            <span>
-              <small>CONTACT</small>
-              <b>{patient.phone || '—'}</b>
-            </span>
-          </div>
-          <div className="patient-profile-card-heading">
-            <div>
-              <p className="portal-kicker">CARE JOURNEY</p>
-              <h3 id="patient-visits-title">Visit history</h3>
-             </div>
-            <span className="patient-profile-count">{visits.length} visits</span>
-          </div>
           <ol className="patient-profile-timeline">
             {visibleVisits.map((visit) => (
               <li key={visit.id}>
@@ -193,11 +179,32 @@ export default function PatientProfile({ patient, onStartConsultation }) {
                   </span>
                   <div className="patient-profile-visit-content">
                     <div className="patient-profile-visit-title">
-                      <strong>{visit.title}</strong>
+                      <strong   style={{
+                  display: 'flex',
+                  alignItems: 'flex-start',
+                  justifyContent: 'flex-start',
+                  gap: '6px',
+                  margin: 0,
+                  fontSize: '10px',
+                }}>{visit.title}</strong>
                       <span className="patient-profile-record-tag">{visit.tag}</span>
                     </div>
-                    <span className="patient-profile-visit-date">{visit.date}</span>
-                    <span className="history-clinician">
+                    <span   style={{
+                  display: 'flex',
+                  alignItems: 'flex-start',
+                  justifyContent: 'flex-start',
+                  gap: '6px',
+                  margin: 0,
+                  fontSize: '10px',
+                }}>{visit.date}</span>
+                    <span   style={{
+                  display: 'flex',
+                  alignItems: 'flex-start',
+                  justifyContent: 'flex-start',
+                  gap: '6px',
+                  margin: 0,
+                  fontSize: '10px',
+                }}>
                       {visit.clinician} <span>·</span> General Medicine
                     </span>
                   </div>
@@ -247,6 +254,7 @@ export default function PatientProfile({ patient, onStartConsultation }) {
             <span className="patient-profile-count">{visits.length} visits</span>
           </div>
         </section>
+        
       </div>
     </div>
   );

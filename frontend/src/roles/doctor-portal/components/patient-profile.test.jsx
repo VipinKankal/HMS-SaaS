@@ -33,6 +33,9 @@ describe('PatientProfile', () => {
 
     expect(patientRecord.parentElement).toBe(careJourney.parentElement)
     expect(screen.queryByRole('heading', { name: 'Patient files' })).toBeNull()
+    expect(screen.queryByText('DEPARTMENT')).toBeNull()
+    expect(screen.queryByText('LAST VISIT')).toBeNull()
+    expect(screen.queryByText('CONTACT')).toBeNull()
   })
 
   it('shows three visits per page and updates the range during navigation', () => {

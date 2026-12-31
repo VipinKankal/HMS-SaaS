@@ -38,7 +38,14 @@ vi.mock('../services/doctorPortalApi', async (importOriginal) => ({
   recordDoctorDiagnosticView: mocks.recordDoctorDiagnosticView,
 }));
 vi.mock('../services/doctorCareTemplateApi', () => mocks);
-vi.mock('./patient-profile', () => ({ default: () => null }));
+vi.mock('./patient-profile', () => ({
+  default: ({ patient }) => (
+    <div>
+      <h1>Patient history</h1>
+      <span>History patient: {patient?.name || 'none'}</span>
+    </div>
+  ),
+}));
 vi.mock('./consultation-workspace', () => ({
   default: ({ appointmentId, patient, onCompleted }) => (
     <div>
@@ -355,6 +362,18 @@ describe('DoctorPortal route state', () => {
     expect(await screen.findByText('Showing 8–11 of 11 patients · Page 2 of 2'))
       .toBeInTheDocument();
     expect(screen.getAllByRole('row')).toHaveLength(5);
+  });
+
+  it('opens the selected patient history from the patient directory View action', async () => {
+    mocks.fetchDoctorAppointments.mockResolvedValue(makeAppointments(2));
+    renderPortal('/doctor/patients');
+
+    await screen.findByText('Test Patient 1');
+    fireEvent.click(screen.getAllByRole('button', { name: 'View' })[1]);
+
+    expect(await screen.findByRole('heading', { name: 'Patient history' })).toBeInTheDocument();
+    expect(screen.getByText('History patient: Test Patient 2')).toBeInTheDocument();
+    expect(screen.getByLabelText('Current path')).toHaveTextContent('/doctor/patient-history');
   });
 
   it('shows the report count and page total', async () => {

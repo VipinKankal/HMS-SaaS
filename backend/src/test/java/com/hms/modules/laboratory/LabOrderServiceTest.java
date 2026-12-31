@@ -47,6 +47,7 @@ import com.hms.modules.laboratory.repository.LabOrderRepository;
 import com.hms.modules.laboratory.repository.LabTestMasterRepository;
 import com.hms.modules.doctor.dto.response.DoctorBookingOptionResponse;
 import com.hms.modules.doctor.repository.DoctorProfileRepository;
+import com.hms.modules.doctor.service.DoctorPortalService;
 import com.hms.modules.laboratory.service.LabOrderService;
 import com.hms.modules.laboratory.service.LabOrderBillingService;
 import com.hms.modules.patientbilling.service.PatientCancellationAdjustmentService;
@@ -60,6 +61,9 @@ class LabOrderServiceTest {
 
     @Mock
     private DoctorProfileRepository doctorProfileRepository;
+
+    @Mock
+    private DoctorPortalService doctorPortalService;
 
     @Mock
     private LabOrderItemRepository itemRepository;
@@ -94,6 +98,51 @@ class LabOrderServiceTest {
     @BeforeEach
     void injectLaboratoryPricing() {
         ReflectionTestUtils.setField(service, "laboratoryPricing", laboratoryPricing);
+    }
+
+    @Test
+    void doctorClinicalViewUsesAssignedPatientAccessForLabResults() {
+        UUID userId = UUID.randomUUID();
+        UUID organizationId = UUID.randomUUID();
+        UUID branchId = UUID.randomUUID();
+        UUID patientId = UUID.randomUUID();
+        UUID orderId = UUID.randomUUID();
+        LabOrder order = new LabOrder();
+        order.setId(orderId);
+        order.setOrganizationId(organizationId);
+        order.setBranchId(branchId);
+        order.setPatientId(patientId);
+        when(authorizationService.hasPermission("LAB_RESULT_VIEW")).thenReturn(false);
+        when(authorizationService.currentUser()).thenReturn(new AuthenticatedUser(
+                userId, organizationId, branchId, Set.of("DOCTOR"),
+                Set.of("DOCTOR_CLINICAL_RECORD_VIEW"), 0));
+        when(repository.findById(orderId)).thenReturn(Optional.of(order));
+
+        assertThat(service.requireResultViewOrder(orderId)).isSameAs(order);
+
+        verify(doctorPortalService).recordDiagnosticView(patientId, null, orderId, "PATHOLOGY");
+    }
+
+    @Test
+    void doctorClinicalViewCannotReadLabOrderFromAnotherBranch() {
+        UUID organizationId = UUID.randomUUID();
+        UUID orderBranchId = UUID.randomUUID();
+        UUID currentBranchId = UUID.randomUUID();
+        UUID orderId = UUID.randomUUID();
+        LabOrder order = new LabOrder();
+        order.setId(orderId);
+        order.setOrganizationId(organizationId);
+        order.setBranchId(orderBranchId);
+        when(authorizationService.hasPermission("LAB_RESULT_VIEW")).thenReturn(false);
+        when(authorizationService.currentUser()).thenReturn(new AuthenticatedUser(
+                UUID.randomUUID(), organizationId, currentBranchId, Set.of("DOCTOR"),
+                Set.of("DOCTOR_CLINICAL_RECORD_VIEW"), 0));
+        when(repository.findById(orderId)).thenReturn(Optional.of(order));
+
+        assertThatThrownBy(() -> service.requireResultViewOrder(orderId))
+                .isInstanceOf(com.hms.common.exception.ResourceNotFoundException.class);
+
+        verify(doctorPortalService, never()).recordDiagnosticView(any(), any(), any(), any());
     }
 
     @Test

@@ -609,15 +609,17 @@
 .pdf-rx-columns-head,
 .pdf-rx-entry-main {
   display: grid;
-  grid-template-columns: minmax(0, 62%) minmax(0, 11%) minmax(0, 19%) minmax(0, 8%);
+  grid-template-columns: minmax(0, 58%) minmax(0, 12%) minmax(0, 18%) minmax(0, 12%);
   width: 100%;
   align-items: start;
   gap: 0;
+  box-sizing: border-box;
 }
 
 .pdf-rx-columns-head {
   align-items: end;
   padding: 4px 4px 6px;
+  box-sizing: border-box;
   border-bottom: 1px solid #cbd5e1;
   font-size: 9.2pt;
   font-weight: 600;

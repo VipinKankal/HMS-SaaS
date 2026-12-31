@@ -1,261 +1,566 @@
 'use client';
 
-import { useState, useEffect } from 'react';
-import { ChevronLeft, ShieldCheck, Stethoscope, CalendarDays, ChevronRight } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { lazy, useMemo, Suspense, useState, useEffect } from 'react';
+import {
+  X,
+  Printer,
+  FileText,
+  ChevronLeft,
+  ShieldCheck,
+  Stethoscope,
+  ChevronRight,
+  CalendarDays,
+  FlaskConical,
+} from 'lucide-react';
 
-const visitsPerPage = 5;
+import { sanitizeClinicalNoteHtml } from './clinical-note-editor';
+import { fetchDoctorPatientHistory } from '../services/doctorPatientHistoryApi.js';
 
-const visits = [
-  {
-    id: 'visit-1',
-    title: 'Follow-up · Fever & cold',
-    date: '26 Apr 2025 · 10:30 AM',
-    clinician: 'Dr. Rahul Sharma',
-    tag: 'Follow up',
-  },
-  {
-    id: 'visit-2',
-    title: 'General check-up',
-    date: '15 Apr 2025 · 09:15 AM',
-    clinician: 'Dr. Rahul Sharma',
-    tag: 'Report',
-  },
-  {
-    id: 'visit-3',
-    title: 'Medication review',
-    date: '05 Apr 2025 · 11:00 AM',
-    clinician: 'Dr. Rahul Sharma',
-    tag: 'Follow up',
-  },
-  {
-    id: 'visit-4',
-    title: 'Blood pressure follow-up',
-    date: '29 Mar 2025 · 10:15 AM',
-    clinician: 'Dr. Rahul Sharma',
-    tag: 'Follow up',
-  },
-  {
-    id: 'visit-5',
-    title: 'Diabetes care review',
-    date: '15 Mar 2025 · 09:45 AM',
-    clinician: 'Dr. Rahul Sharma',
-    tag: 'Review',
-  },
-  {
-    id: 'visit-6',
-    title: 'Respiratory follow-up',
-    date: '01 Mar 2025 · 10:30 AM',
-    clinician: 'Dr. Rahul Sharma',
-    tag: 'Follow up',
-  },
-  {
-    id: 'visit-7',
-    title: 'General health check',
-    date: '18 Feb 2025 · 09:15 AM',
-    clinician: 'Dr. Rahul Sharma',
-    tag: 'Check-up',
-  },
-  {
-    id: 'visit-8',
-    title: 'Lab results review',
-    date: '03 Feb 2025 · 11:30 AM',
-    clinician: 'Dr. Rahul Sharma',
-    tag: 'Report',
-  },
-  {
-    id: 'visit-9',
-    title: 'Medication follow-up',
-    date: '20 Jan 2025 · 10:00 AM',
-    clinician: 'Dr. Rahul Sharma',
-    tag: 'Follow up',
-  },
-  {
-    id: 'visit-10',
-    title: 'Seasonal illness review',
-    date: '06 Jan 2025 · 09:30 AM',
-    clinician: 'Dr. Rahul Sharma',
-    tag: 'Review',
-  },
-  {
-    id: 'visit-11',
-    title: 'Follow-up consultation',
-    date: '21 Dec 2024 · 10:45 AM',
-    clinician: 'Dr. Rahul Sharma',
-    tag: 'Follow up',
-  },
-  {
-    id: 'visit-12',
-    title: 'Wellness check',
-    date: '05 Dec 2024 · 09:00 AM',
-    clinician: 'Dr. Rahul Sharma',
-    tag: 'Check-up',
-  },
-  {
-    id: 'visit-13',
-    title: 'Blood pressure review',
-    date: '18 Nov 2024 · 11:15 AM',
-    clinician: 'Dr. Rahul Sharma',
-    tag: 'Review',
-  },
-  {
-    id: 'visit-14',
-    title: 'Care plan review',
-    date: '04 Nov 2024 · 10:00 AM',
-    clinician: 'Dr. Rahul Sharma',
-    tag: 'Review',
-  },
-  {
-    id: 'visit-15',
-    title: 'Initial consultation',
-    date: '19 Oct 2024 · 09:30 AM',
-    clinician: 'Dr. Rahul Sharma',
-    tag: 'New visit',
-  },
-];
-export default function PatientProfile({ patient, onStartConsultation }) {
+const PrescriptionPdfDocument = lazy(() => import('../../../pdftemplate/PrescriptionPdfDocument'));
+const LabReportDocument = lazy(() => import('../../laboratory/components/LabReportDocument.jsx'));
+const PAGE_SIZE = 5;
+
+function cleanComplaint(value) {
+  let complaint = String(value || '').trim();
+  const label = /^(?:(?:chief\s+)?complaint|c\/o)/i;
+  while (label.test(complaint)) {
+    const matchedLabel = complaint.match(label)[0];
+    const remainder = complaint.slice(matchedLabel.length);
+    if (remainder && !/^[\s:-]/.test(remainder) && !/^[A-Z]/.test(remainder)) break;
+    complaint = remainder.replace(/^[\s:-]+/, '').trim();
+  }
+  return complaint;
+}
+
+function formatVisitDate(value, includeTime = true) {
+  if (!value) return 'Date unavailable';
+  const parsed = /^\d{4}-\d{2}-\d{2}$/.test(value)
+    ? new Date(`${value}T00:00:00Z`)
+    : new Date(value);
+  if (Number.isNaN(parsed.getTime())) return 'Date unavailable';
+  return new Intl.DateTimeFormat('en-IN', {
+    timeZone: 'Asia/Kolkata',
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    ...(includeTime ? { hour: '2-digit', minute: '2-digit' } : {}),
+  }).format(parsed);
+}
+
+function visitDate(visit) {
+  return visit.completedAt || visit.consultation?.completedAt || visit.createdAt || visit.checkInAt;
+}
+
+function isHistoryVisit(visit) {
+  return Boolean(normalizedVisitType(visit));
+}
+
+function normalizedVisitType(visit) {
+  const normalize = (value) =>
+    String(
+      typeof value === 'object' && value !== null ? value.name || value.value || '' : value || ''
+    )
+      .toLowerCase()
+      .replace(/[\s_-]+/g, '');
+  return (
+    [
+      visit.visitTypeName,
+      visit.visitType,
+      visit.appointmentType,
+      visit.appointmentTypeName,
+      visit.consultationType,
+      visit.appointment?.type,
+      visit.appointment?.appointmentTypeName,
+    ]
+      .map(normalize)
+      .find((type) => ['newconsultation', 'followup'].includes(type)) || ''
+  );
+}
+
+function visitTypeLabel(visit) {
+  return normalizedVisitType(visit) === 'newconsultation' ? 'New consultation' : 'Follow up';
+}
+
+function pdfMedicine(item) {
+  return {
+    ...item,
+    name: item.medicineName || item.name,
+    dose: item.dose || item.dosage,
+    dosage: item.frequency || item.dosage || item.dose,
+    qty: item.quantity ?? item.qty,
+    instructions: undefined,
+  };
+}
+
+function labReportData(document) {
+  const resultsByItem = new Map(document.results.map((result) => [result.labOrderItemId, result]));
+  return {
+    sampleInfo: {
+      regNo: document.report?.reportNumber || document.order.orderNumber,
+      registeredAt: document.report?.generatedAt || document.order.orderedAt,
+      reportedAt: document.report?.finalizedAt || document.report?.generatedAt,
+    },
+    panels: (document.order.items || []).map((item) => ({
+      department: 'PATHOLOGY',
+      panelName: item.testNameSnapshot || 'Laboratory test',
+      parameters: (resultsByItem.get(item.id)?.values || []).map((value) => ({
+        name: value.parameterName,
+        value: value.resultValue ?? '—',
+        unit: value.unit || '',
+        refRange: value.referenceRange || '',
+        flag: value.flag || '',
+      })),
+    })),
+    interpretations: [],
+    notes: document.results.map((result) => result.resultSummary).filter(Boolean),
+  };
+}
+
+export default function PatientProfile({ patient, doctorProfile, onStartConsultation }) {
+  const navigate = useNavigate();
+  const [history, setHistory] = useState([]);
+  const [loading, setLoading] = useState(false);
+  const [historyError, setHistoryError] = useState('');
+  const [labReportsError, setLabReportsError] = useState('');
+  const [selectedVisitId, setSelectedVisitId] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
+  const [activeDocument, setActiveDocument] = useState(null);
+  const patientId = patient?.patientId || patient?.id;
 
   useEffect(() => {
+    if (!patientId) {
+      setHistory([]);
+      setSelectedVisitId('');
+      return undefined;
+    }
+    const controller = new AbortController();
+    setLoading(true);
+    setHistoryError('');
+    setLabReportsError('');
+    setHistory([]);
+    setSelectedVisitId('');
     setCurrentPage(1);
-  }, [patient]);
+    fetchDoctorPatientHistory(patientId, { signal: controller.signal })
+      .then(({ visits, labReportsError: reportsError }) => {
+        if (controller.signal.aborted) return;
+        const historyVisits = visits
+          .filter(isHistoryVisit)
+          .sort(
+            (first, second) => new Date(visitDate(second) || 0) - new Date(visitDate(first) || 0)
+          );
+        setHistory(historyVisits);
+        setLabReportsError(reportsError);
+        setSelectedVisitId(historyVisits[0]?.id || '');
+      })
+      .catch((error) => {
+        if (controller.signal.aborted) return;
+        setHistoryError(error.message || 'Patient history could not be loaded.');
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false);
+      });
+    return () => controller.abort();
+  }, [patientId]);
 
-  if (!patient) {
-    return <p className="portal-empty">No patient history is available yet.</p>;
-  }
+  useEffect(() => {
+    if (!activeDocument) return undefined;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [activeDocument]);
 
-  const totalPages = Math.ceil(visits.length / visitsPerPage);
-  const firstVisitIndex = (currentPage - 1) * visitsPerPage;
-  const visibleVisits = visits.slice(firstVisitIndex, firstVisitIndex + visitsPerPage);
-  const lastVisitIndex = Math.min(firstVisitIndex + visibleVisits.length, visits.length);
+  const selectedVisit = useMemo(
+    () => history.find((visit) => visit.id === selectedVisitId) || history[0] || null,
+    [history, selectedVisitId]
+  );
+  const totalPages = Math.max(1, Math.ceil(history.length / PAGE_SIZE));
+  const firstVisitIndex = (currentPage - 1) * PAGE_SIZE;
+  const visibleVisits = history.slice(firstVisitIndex, firstVisitIndex + PAGE_SIZE);
+  const lastVisitIndex = Math.min(firstVisitIndex + visibleVisits.length, history.length);
+  const consultation = selectedVisit?.consultation;
+  const selectedVisitComplaint = cleanComplaint(consultation?.chiefComplaint);
+  const medications = (
+    activeDocument?.kind === 'prescription' ? activeDocument.prescription.items || [] : []
+  ).map(pdfMedicine);
+  const activeLabReport = activeDocument?.kind === 'lab-report' ? activeDocument.document : null;
+
+  if (!patient) return <p className="portal-empty">No patient history is available yet.</p>;
 
   return (
     <div className="history-page">
       <div className="patient-profile-heading">
         <p className="portal-kicker">YOUR PATIENTS / PATIENT HISTORY</p>
-        <button className="portal-row-button-ph" onClick={onStartConsultation}>
-          <Stethoscope size={14} /> Start consultation
-        </button>
+        <div className="patient-profile-heading-actions">
+          <button
+            className="portal-row-button-ph"
+            type="button"
+            onClick={() => navigate(window.history.length > 1 ? -1 : '/doctor/appointments')}
+          >
+            <ChevronLeft size={14} /> Back
+          </button>
+          <button className="portal-row-button-ph" type="button" onClick={onStartConsultation}>
+            <Stethoscope size={14} /> Start consultation
+          </button>
+        </div>
       </div>
 
       <div className="patient-profile-combined-card">
-        <section className="patient-profile-identity" aria-label="Patient identity">
-          <div className="patient-profile-identity-main">
-            <span className="portal-patient-avatar">
-              {(patient.name || 'Patient')
-                .split(' ')
-                .map((part) => part[0])
-                .join('')}
-            </span>
-            <div className="patient-profile-name">
-              <h3
-                style={{
-                  display: 'flex',
-                  alignItems: 'flex-start',
-                  justifyContent: 'flex-start',
-                  gap: '6px',
-                  margin: 0,
-                  fontSize: '10px',
-                }}
-              >
-                <>{patient.name || 'Patient'}</>
-                <ShieldCheck size={10} style={{ color: '#197b74', flexShrink: 0, margin: 0 }} />
-              </h3>
-              <p style={{ fontSize: '10px', margin: 0 }}>
-                {patient.id || '—'}
-                <span> · </span>
-                {patient.age ?? '—'} years
-                <span> · </span>
-                {patient.gender || '—'}
-              </p>
-            </div>
-          </div>
-
-          <ol className="patient-profile-timeline">
-            {visibleVisits.map((visit) => (
-              <li key={visit.id}>
-                <div className="patient-profile-visit">
-                  <span className="history-timeline-icon">
-                    <CalendarDays size={17} />
-                  </span>
-                  <div className="patient-profile-visit-content">
-                    <div className="patient-profile-visit-title">
-                      <strong   style={{
-                  display: 'flex',
-                  alignItems: 'flex-start',
-                  justifyContent: 'flex-start',
-                  gap: '6px',
-                  margin: 0,
-                  fontSize: '10px',
-                }}>{visit.title}</strong>
-                      <span className="patient-profile-record-tag">{visit.tag}</span>
-                    </div>
-                    <span   style={{
-                  display: 'flex',
-                  alignItems: 'flex-start',
-                  justifyContent: 'flex-start',
-                  gap: '6px',
-                  margin: 0,
-                  fontSize: '10px',
-                }}>{visit.date}</span>
-                    <span   style={{
-                  display: 'flex',
-                  alignItems: 'flex-start',
-                  justifyContent: 'flex-start',
-                  gap: '6px',
-                  margin: 0,
-                  fontSize: '10px',
-                }}>
-                      {visit.clinician} <span>·</span> General Medicine
-                    </span>
-                  </div>
-                </div>
-              </li>
-            ))}
-          </ol>
-          <nav className="patient-profile-pagination" aria-label="Visit history pagination">
-            <span className="patient-profile-pagination-summary" aria-live="polite">
-              Showing {firstVisitIndex + 1}–{lastVisitIndex} of {visits.length} visits
-            </span>
-            <div className="patient-profile-pagination-controls">
-              <button
-                className="patient-profile-page-button"
-                type="button"
-                disabled={currentPage === 1}
-                onClick={() => setCurrentPage((page) => Math.max(1, page - 1))}
-              >
-                <ChevronLeft size={15} aria-hidden="true" />
-                Previous
-              </button>
-              <span className="patient-profile-page-indicator" aria-current="page">
-                Page {currentPage} of {totalPages}
+        <div className="patient-profile-left-column">
+          <section className="patient-profile-identity" aria-label="Patient identity">
+            <div className="patient-profile-identity-main">
+              <span className="portal-patient-avatar">
+                {(patient.name || 'Patient')
+                  .split(' ')
+                  .map((part) => part[0])
+                  .join('')}
               </span>
-              <button
-                className="patient-profile-page-button"
-                type="button"
-                disabled={currentPage === totalPages}
-                onClick={() => setCurrentPage((page) => Math.min(totalPages, page + 1))}
-              >
-                Next
-                <ChevronRight size={15} aria-hidden="true" />
-              </button>
+              <div className="patient-profile-name">
+                <h3
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 4,
+                    margin: 0,
+                    fontSize: '10px',
+                    lineHeight: 1.3,
+                    maxWidth: '100%',
+                    minWidth: 0,
+                  }}
+                >
+                  <span
+                    style={{
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    {patient.name || 'Patient'}
+                  </span>
+                  <ShieldCheck
+                    size={11}
+                    strokeWidth={2.2}
+                    aria-label="Verified patient record"
+                    style={{ flexShrink: 0, display: 'block', color: 'blue' }}
+                  />
+                </h3>
+                <p style={{ fontSize: '8px' }}>
+                  {patient.displayId || patient.id || '—'} · {patient.age ?? '—'} years ·{' '}
+                  {patient.gender || '—'}
+                </p>
+                <p style={{ fontSize: '8px' }}>
+                  Mobile: {patient.mobileNumber || patient.phone || patient.mobile || '—'}
+                </p>
+              </div>
             </div>
-          </nav>
-        </section>
+          </section>
+          {loading && <p role="status">Loading patient history…</p>}
+          {historyError && <p role="alert">{historyError}</p>}
+          {!loading && !historyError && history.length === 0 && (
+            <p className="portal-empty">
+              No new consultation or follow-up visits are available for this patient in the current
+              branch.
+            </p>
+          )}
+          <p
+            className="portal-kicker"
+            id="patient-journey-title"
+            style={{ margin: 0, marginTop: 22 }}
+          >
+            PATIENT JOURNEY
+          </p>
+          <ol className="patient-profile-timeline" aria-label="Patient visit history">
+            {visibleVisits.map((visit) => {
+              const complaint =
+                cleanComplaint(visit.consultation?.chiefComplaint) ||
+                visit.visitNumber ||
+                'OPD visit';
+              return (
+                <li key={visit.id}>
+                  <button
+                    className={`patient-profile-visit${visit.id === selectedVisit?.id ? ' is-selected' : ''}`}
+                    type="button"
+                    aria-pressed={visit.id === selectedVisit?.id}
+                    onClick={() => setSelectedVisitId(visit.id)}
+                  >
+                    <span className="history-timeline-icon">
+                      <CalendarDays size={17} />
+                    </span>
+                    <span className="patient-profile-visit-content">
+                      <span className="patient-profile-visit-title">
+                        <strong
+                          title={complaint}
+                          style={{
+                            display: 'block',
+                            flex: 1,
+                            minWidth: 0,
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
+                            whiteSpace: 'nowrap',
+                            fontWeight: 500,
+                            fontSize: '10px',
+                            lineHeight: '20px',
+                            color: '#111827',
+                          }}
+                        >
+                          {complaint}
+                        </strong>
+                        <span
+                          className="patient-profile-record-tag"
+                          style={{ whiteSpace: 'nowrap' }}
+                        >
+                          {visitTypeLabel(visit)}
+                        </span>
+                      </span>
+                      <span className="patient-profile-visit-date">
+                        {formatVisitDate(visitDate(visit))}
+                      </span>
+                      <span className="history-clinician">
+                        {visit.doctorName || doctorProfile?.fullName || 'Doctor'}
+                        {' · '}
+                        {visit.departmentName || patient.department || 'Department unavailable'}
+                      </span>
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ol>
+          {history.length > 0 && (
+            <nav
+              className="patient-profile-pagination"
+              aria-label="Visit history pagination"
+              style={{ gap: 6, paddingTop: 4, marginTop: 4 }}
+            >
+              <span
+                className="patient-profile-pagination-summary"
+                aria-live="polite"
+                style={{ fontSize: '11px' }}
+              >
+                Showing {firstVisitIndex + 1}–{lastVisitIndex} of {history.length} visits
+              </span>
+              <div className="patient-profile-pagination-controls">
+                <button
+                  className="patient-profile-page-button"
+                  type="button"
+                  disabled={currentPage === 1}
+                  style={{ fontSize: '11px', padding: '3px 8px', minHeight: 'auto' }}
+                  onClick={() => setCurrentPage((page) => Math.max(1, page - 1))}
+                >
+                  <ChevronLeft size={13} aria-hidden="true" /> Previous
+                </button>
+                <span
+                  className="patient-profile-page-indicator"
+                  aria-current="page"
+                  style={{ fontSize: '11px', padding: '0 4px' }}
+                >
+                  Page {currentPage} of {totalPages}
+                </span>
+                <button
+                  className="patient-profile-page-button"
+                  type="button"
+                  disabled={currentPage === totalPages}
+                  style={{ fontSize: '11px', padding: '3px 8px', minHeight: 'auto' }}
+                  onClick={() => setCurrentPage((page) => Math.min(totalPages, page + 1))}
+                >
+                  Next <ChevronRight size={13} aria-hidden="true" />
+                </button>
+              </div>
+            </nav>
+          )}
+        </div>
 
         <section
           className="patient-profile-card patient-profile-visits"
-          aria-labelledby="patient-visits-title"
+          aria-label="Patient files and journey"
         >
           <div className="patient-profile-card-heading">
             <div>
-              <p className="portal-kicker">Patient Files</p>
-              <p>Documents for visit date: Dec 05, 2026</p>
+              <p className="portal-kicker">PATIENT FILES / JOURNEY</p>
+              <h2>
+                {selectedVisit
+                  ? `Visit date: ${formatVisitDate(visitDate(selectedVisit), false)}`
+                  : loading
+                    ? 'Loading visit details…'
+                    : historyError
+                      ? 'Visit details unavailable'
+                      : 'No visit selected'}
+              </h2>
+              {selectedVisitComplaint && (
+                <p
+                  title={`C/o: ${selectedVisitComplaint}`}
+                  style={{
+                    maxWidth: '100%',
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  C/o: {selectedVisitComplaint}
+                </p>
+              )}
             </div>
-            <span className="patient-profile-count">{visits.length} visits</span>
+          </div>
+          <div style={{ maxHeight: 320, overflowY: 'auto' }}>
+            {selectedVisit && (
+              <div className="patient-history-document-group">
+                <h3>Prescriptions</h3>
+                {(selectedVisit.prescriptions || []).map((prescription) => (
+                  <button
+                    className="patient-history-document"
+                    type="button"
+                    key={prescription.id}
+                    aria-label={`View prescription ${prescription.prescriptionNumber || ''}`}
+                    onClick={() => setActiveDocument({ kind: 'prescription', prescription })}
+                  >
+                    <FileText size={22} />
+                    <span>
+                      <b>Prescription {prescription.prescriptionNumber || ''}</b>
+                      <small>
+                        {prescription.items?.[0]?.medicineName || 'Open prescription preview'}
+                      </small>
+                    </span>
+                    <span className="patient-history-thumbnail">Rx</span>
+                  </button>
+                ))}
+              </div>
+            )}
+            {(selectedVisit || labReportsError) && (
+              <div className="patient-history-document-group">
+                <h3>Lab Reports</h3>
+                {labReportsError ? (
+                  <p role="status">
+                    {labReportsError === 'permission'
+                      ? 'Lab reports are unavailable because your account is missing the LAB_RESULT_VIEW permission.'
+                      : 'Lab reports could not be loaded. Please try again later.'}
+                  </p>
+                ) : (
+                  <>
+                    {(selectedVisit?.labReports || []).map((document) => (
+                      <button
+                        className="patient-history-document"
+                        type="button"
+                        key={document.order.id}
+                        aria-label={`View report ${document.report?.reportNumber || document.order.orderNumber || ''}`}
+                        onClick={() => setActiveDocument({ kind: 'lab-report', document })}
+                      >
+                        <FlaskConical size={22} />
+                        <span>
+                          <b>
+                            {document.report?.reportNumber ||
+                              document.order.orderNumber ||
+                              'Lab report'}
+                          </b>
+                          <small>
+                            {document.order.items
+                              ?.map((item) => item.testNameSnapshot)
+                              .filter(Boolean)
+                              .join(', ') || 'Open laboratory report'}
+                          </small>
+                        </span>
+                        <span className="patient-history-thumbnail">Report</span>
+                      </button>
+                    ))}
+                  </>
+                )}
+              </div>
+            )}
+            {selectedVisit &&
+              !labReportsError &&
+              (selectedVisit.prescriptions || []).length === 0 &&
+              (selectedVisit.labReports || []).length === 0 && <p>No documents for this visit</p>}
           </div>
         </section>
-        
       </div>
+
+      {activeDocument && (
+        <div
+          className="template-library-overlay prescription-preview-overlay"
+          role="presentation"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) setActiveDocument(null);
+          }}
+        >
+          <section
+            className="panel prescription-preview-modal patient-history-preview-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-label={
+              activeDocument.kind === 'prescription' ? 'Prescription Preview' : 'Lab Report'
+            }
+          >
+            <div className="panel-heading">
+              <h3>
+                {activeDocument.kind === 'prescription' ? 'Prescription Preview' : 'Lab Report'}
+              </h3>
+              <div className="prescription-preview-toolbar">
+                <button className="soft-button" type="button" onClick={() => window.print()}>
+                  <Printer size={15} /> Print
+                </button>
+                <button className="soft-button" type="button" onClick={() => window.print()}>
+                  Download PDF
+                </button>
+                <button
+                  className="icon-button small-icon"
+                  type="button"
+                  aria-label="Close document preview"
+                  onClick={() => setActiveDocument(null)}
+                >
+                  <X size={17} />
+                </button>
+              </div>
+            </div>
+            <div className="prescription-preview-content">
+              <Suspense fallback={<p role="status">Loading document preview…</p>}>
+                {activeDocument.kind === 'prescription' ? (
+                  <PrescriptionPdfDocument
+                    doctor={{
+                      name: selectedVisit?.doctorName || doctorProfile?.fullName || '—',
+                      department: selectedVisit?.departmentName || patient.department || '—',
+                      qualification: doctorProfile?.qualification || '—',
+                      appointmentId: selectedVisit?.appointmentId || '',
+                    }}
+                    patient={{
+                      name: patient.name || '—',
+                      uhid: patient.displayId || patient.id || '—',
+                      ageGender: `${patient.age ?? '—'} Yrs / ${patient.gender || '—'}`,
+                      visitDate: formatVisitDate(visitDate(selectedVisit), false),
+                    }}
+                    clinicalData={{
+                      clinicalNotes: {
+                        chiefComplaints: cleanComplaint(consultation?.chiefComplaint),
+                        examination: sanitizeClinicalNoteHtml(consultation?.examinationNotes || ''),
+                        diagnosis: consultation?.assessment || '',
+                      },
+                      medications,
+                      advice: [consultation?.advice].filter(Boolean),
+                      followUpDate: consultation?.followUp?.date || '',
+                      followUpTime: consultation?.followUp?.time || '',
+                    }}
+                    labTests={(selectedVisit?.consultation?.investigations || []).map((item) => ({
+                      testName: item.name,
+                      notes: item.notes,
+                    }))}
+                  />
+                ) : (
+                  <LabReportDocument
+                    doctor={{ name: selectedVisit?.doctorName || doctorProfile?.fullName || '—' }}
+                    patient={{
+                      name: patient.name || '—',
+                      uhid: patient.displayId || patient.id || '—',
+                      ageGender: `${patient.age ?? '—'} YRS / ${patient.gender || '—'}`,
+                      visitDate: formatVisitDate(visitDate(selectedVisit), false),
+                    }}
+                    reportData={labReportData(activeLabReport)}
+                  />
+                )}
+              </Suspense>
+            </div>
+          </section>
+        </div>
+      )}
     </div>
   );
 }

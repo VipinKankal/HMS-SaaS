@@ -365,6 +365,15 @@ function isTodayInHospitalTimezone(value) {
     new Date().toLocaleDateString('en-CA', options)
   );
 }
+function hospitalTodayLabel() {
+  return new Intl.DateTimeFormat('en-IN', {
+    timeZone: 'Asia/Kolkata',
+    weekday: 'short',
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+  }).format(new Date());
+}
 function SearchBox({ value, onChange, placeholder }) {
   return (
     <label className="portal-search">
@@ -385,17 +394,20 @@ export default function DoctorPortal() {
   const sectionRef = useRef(section);
   sectionRef.current = section;
   const appointmentIdFromUrl = new URLSearchParams(location.search).get('appointmentId');
+  const patientIdFromUrl = new URLSearchParams(location.search).get('patientId');
   const [patients, setPatients] = useState(() =>
     getSessionManager('DOCTOR').getAuth()?.accessToken ? [] : initialPatients
   );
   const [appointments, setAppointments] = useState(() =>
     getSessionManager('DOCTOR').getAuth()?.accessToken ? [] : initialAppointments
   );
+  const [appointmentsRevision, setAppointmentsRevision] = useState(0);
   const [appointmentsLoading, setAppointmentsLoading] = useState(false);
   const [appointmentsError, setAppointmentsError] = useState('');
   const [doctorProfile, setDoctorProfile] = useState(null);
   const [doctorProfileError, setDoctorProfileError] = useState('');
   const [appointmentPageData, setAppointmentPageData] = useState(null);
+  const [appointmentRefresh, setAppointmentRefresh] = useState(0);
   const [patientPageData, setPatientPageData] = useState(null);
   const [diagnosticPageData, setDiagnosticPageData] = useState(null);
   const [portalListLoading, setPortalListLoading] = useState(false);
@@ -501,6 +513,7 @@ export default function DoctorPortal() {
           if (!byPatient.has(item.patientId)) {
             byPatient.set(item.patientId, {
               id: item.patientMrn || item.patientId,
+              patientId: item.patientId,
               name: item.patientName || 'Assigned patient',
               age: item.patientAge ?? '—',
               gender: item.patientGender || 'Not recorded',
@@ -526,7 +539,7 @@ export default function DoctorPortal() {
       active = false;
       controller.abort();
     };
-  }, []);
+  }, [appointmentsRevision]);
   useEffect(() => {
     if (!hasDoctorAuth || section !== 'Appointments') return undefined;
     let active = true;
@@ -562,7 +575,7 @@ export default function DoctorPortal() {
       active = false;
       controller.abort();
     };
-  }, [appointmentPage, filter, hasDoctorAuth, search, section]);
+  }, [appointmentPage, appointmentRefresh, filter, hasDoctorAuth, search, section]);
   useEffect(() => {
     if (!hasDoctorAuth || section !== 'My Patients') return undefined;
     let active = true;
@@ -707,6 +720,7 @@ export default function DoctorPortal() {
       if (!appointment) return null;
       return {
         id: appointment.patientMrn || appointment.patientId,
+        patientId: appointment.patientId,
         name: appointment.patientName || 'Assigned patient',
         age: appointment.patientAge ?? '—',
         gender: appointment.patientGender || '—',
@@ -780,6 +794,10 @@ export default function DoctorPortal() {
   const reportPagination = hasDoctorAuth
     ? serverPagination(diagnosticPageData, reportPage)
     : paginateItems([], reportPage);
+  const historyPatient = patientIdFromUrl
+    ? [selectedPatient, ...patients].find((item) =>
+        item && String(item.patientId || item.id) === patientIdFromUrl) || null
+    : selectedPatient || patients[0] || null;
   const filteredTemplates = useMemo(() => {
     const query = debouncedTemplateSearch.toLowerCase();
     return templates
@@ -828,7 +846,7 @@ export default function DoctorPortal() {
     setFilter(value);
     resetListPages();
   };
-  const navigate = (next, appointmentId = null) => {
+  const navigate = (next, appointmentId = null, patientId = null) => {
     const activeId = consultationAppointment?.id || appointmentIdFromUrl;
     if (section === 'Consultations' && next !== 'Consultations' && activeId) {
       sessionStorage.setItem(ACTIVE_CONSULTATION_KEY, activeId);
@@ -838,6 +856,7 @@ export default function DoctorPortal() {
     }
     const params = new URLSearchParams();
     if (next === 'Consultations' && appointmentId) params.set('appointmentId', appointmentId);
+    if (next === 'Patient History' && patientId) params.set('patientId', patientId);
     routerNavigate({
       pathname: `/doctor/${doctorSectionPaths[next] || doctorSectionPaths.Dashboard}`,
       search: params.toString() ? `?${params.toString()}` : '',
@@ -851,7 +870,7 @@ export default function DoctorPortal() {
   };
   const openPatientHistory = (patient) => {
     setSelectedPatient(patient);
-    navigate('Patient History');
+    navigate('Patient History', null, patient.patientId || patient.id);
   };
   const startConsultation = async (patient, type, appointment) => {
     if (!appointment?.appointmentId) {
@@ -1010,7 +1029,7 @@ export default function DoctorPortal() {
               <button className="portal-icon-button" aria-label="Notifications">
                 <Bell size={18} />
               </button>
-              <span className="portal-top-date">Tue, 20 Oct 2026</span>
+              <span className="portal-top-date">{hospitalTodayLabel()}</span>
             </div>
           </header>
           <ConsultationWorkspace
@@ -1032,9 +1051,10 @@ export default function DoctorPortal() {
                   item.id === workspace.appointment.id ? { ...item, status: 'Completed' } : item
                 )
               );
-              navigate('Appointments');
+              setAppointmentPageData(null);
+              setAppointmentRefresh((value) => value + 1);
+              setAppointmentsRevision((value) => value + 1);
               notify('Consultation completed and saved.');
-              sessionStorage.removeItem(ACTIVE_CONSULTATION_KEY);
             }}
             onNavigate={(page) => navigate(page)}
           />
@@ -1107,7 +1127,7 @@ export default function DoctorPortal() {
             >
               <Bell size={18} />
             </button>
-            <span className="portal-top-date">Tue, 20 Oct 2026</span>
+            <span className="portal-top-date">{hospitalTodayLabel()}</span>
           </div>
         </header>
         <div className="portal-content">
@@ -1270,14 +1290,19 @@ export default function DoctorPortal() {
             </>
           )}
           {section === 'Patient History' &&
-            ((selectedPatient || patients[0]) ? (
+            (historyPatient ? (
               <PatientProfile
-                patient={selectedPatient || patients[0]}
+                patient={historyPatient}
+                doctorProfile={doctorProfile}
                 onStartConsultation={() => navigate('Consultations')}
               />
             ) : (
               <Panel kicker="PATIENT RECORDS" title="Patient history">
-                {appointmentsLoading || portalListLoading ? (
+                {appointmentsLoading && patientIdFromUrl ? (
+                  <p role="status">Loading selected patient…</p>
+                ) : patientIdFromUrl ? (
+                  <p className="portal-empty">The selected patient is not available in this doctor workspace.</p>
+                ) : appointmentsLoading || portalListLoading ? (
                   <p role="status">Loading patient history…</p>
                 ) : (
                   <p className="portal-empty">No patient history is available yet.</p>
@@ -1878,12 +1903,14 @@ function AppointmentTable({
                           className="portal-row-button"
                           onClick={() => onStartConsultation(current, item.type, item)}
                           disabled={startingAppointmentId === item.appointmentId}
-                          aria-label={`Start consultation for ${current.name}`}
+                          aria-label={`${item.rawStatus === 'IN_CONSULTATION' ? 'Resume' : 'Start'} consultation for ${current.name}`}
                         >
                           <Stethoscope size={14} />
                           {startingAppointmentId === item.appointmentId
                             ? 'Starting…'
-                            : 'Start consultation'}
+                            : item.rawStatus === 'IN_CONSULTATION'
+                              ? 'Resume consultation'
+                              : 'Start consultation'}
                         </button>
                       )}
                   </td>

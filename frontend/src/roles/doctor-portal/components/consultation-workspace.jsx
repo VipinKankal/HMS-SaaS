@@ -73,6 +73,12 @@ const investigationSourceLabel = (source) => ({
   EXTERNAL: 'External',
   CUSTOM: 'Custom',
 })[source] || source
+function cleanComplaint(value) {
+  let complaint = String(value || '').trim()
+  const label = /^(?:(?:chief\s+)?complaint|c\/o)\s*[:-]\s*/i
+  while (label.test(complaint)) complaint = complaint.replace(label, '').trim()
+  return complaint
+}
 
 function Field({
   label,
@@ -181,6 +187,7 @@ export default function ConsultationWorkspace({
   const [selectedMedicineIndices, setSelectedMedicineIndices] = useState([])
   const [workspaceAppointment, setWorkspaceAppointment] = useState(appointment ?? null)
   const [workspaceLoadedFor, setWorkspaceLoadedFor] = useState('')
+  const [completedVisitDate, setCompletedVisitDate] = useState('')
   const [savedConsultation, setSavedConsultation] = useState(null)
   const [consultationLoading, setConsultationLoading] = useState(false)
   const [draftHydratedFor, setDraftHydratedFor] = useState('')
@@ -405,6 +412,7 @@ export default function ConsultationWorkspace({
       setWorkspaceAppointment(null)
       setWorkspaceLoadedFor('')
       setSavedConsultation(null)
+      setCompletedVisitDate('')
       setWorkflowError('')
       setWorkflowMessage('')
       setConsultationLoading(false)
@@ -428,6 +436,7 @@ export default function ConsultationWorkspace({
     setClinicalExamination('')
     setDiagnosis('')
     setCareAdvice('')
+    setCompletedVisitDate('')
     setMedicines([])
     setInvestigations([])
     setStep(0)
@@ -452,6 +461,7 @@ export default function ConsultationWorkspace({
         setWorkspaceLoadedFor(appointmentId)
         const consultation = workspace.consultation?.id ? workspace.consultation : null
         setSavedConsultation(consultation)
+        setCompletedVisitDate(workspace.prescriptionSnapshot?.visitDate || consultation?.completedAt || '')
         clearConsultationDraft(appointmentId)
         setMedicines((consultation?.medicines || []).map((medicine) => ({
           ...medicine,
@@ -577,10 +587,34 @@ export default function ConsultationWorkspace({
     setWorkflowMessage('')
     try {
       const completed = await completeDoctorConsultation(appointmentId, draftRequest())
-      setSavedConsultation(completed.consultation)
+      const finalConsultation = completed.consultation
+      const snapshot = completed.prescriptionSnapshot
+      setSavedConsultation(finalConsultation)
       setWorkspaceAppointment(completed.appointment)
+      setCompletedVisitDate(snapshot?.visitDate || finalConsultation?.completedAt || '')
+      if (finalConsultation) {
+        setChiefComplaint(finalConsultation.chiefComplaint || '')
+        setClinicalExamination(sanitizeClinicalNoteHtml(finalConsultation.examinationNotes || ''))
+        setDiagnosis(finalConsultation.assessment || '')
+        setCareAdvice(snapshot?.advice ?? finalConsultation.advice ?? finalConsultation.plan ?? '')
+        setFollowUpRequired(Boolean(snapshot?.followUp?.required ?? finalConsultation.followUp?.required))
+        setFollowUpDate(snapshot?.followUp?.date || finalConsultation.followUp?.date || '')
+        setFollowUpTime(snapshot?.followUp?.time || finalConsultation.followUp?.time || '')
+        setInvestigations((snapshot?.investigations || finalConsultation.investigations || [])
+          .map(toWorkspaceInvestigation))
+      }
+      if (snapshot?.medicines) {
+        setMedicines(snapshot.medicines.map((medicine) => ({
+          ...medicine,
+          id: crypto.randomUUID(),
+          duration: medicine.duration == null ? '' : String(medicine.duration),
+          unit: medicine.durationUnit || 'Days',
+          quantity: medicine.qty == null ? '' : String(medicine.qty),
+        })))
+      }
       clearConsultationDraft(appointmentId)
       setWorkflowMessage('Consultation completed and saved.')
+      setPrescriptionPreviewOpen(true)
       onCompleted?.(completed)
     } catch (error) {
       setWorkflowError(error.message || 'Consultation could not be completed.')
@@ -590,6 +624,10 @@ export default function ConsultationWorkspace({
   }
   const cancelConsultation = () => {
     onNavigate?.('Appointments')
+  }
+  const closePrescriptionPreview = () => {
+    setPrescriptionPreviewOpen(false)
+    if (savedConsultation?.status === 'COMPLETED') cancelConsultation()
   }
   const hasLoadedAppointment = workspaceLoadedFor === appointmentId
     && workspaceAppointment?.id === appointmentId
@@ -647,7 +685,7 @@ export default function ConsultationWorkspace({
     : ''
   const pdfClinicalData = {
     clinicalNotes: {
-      chiefComplaints: chiefComplaint,
+      chiefComplaints: cleanComplaint(chiefComplaint),
       examination: clinicalExamination,
       diagnosis,
     },
@@ -658,15 +696,19 @@ export default function ConsultationWorkspace({
     followUpTime: followUpRequired ? followUpTime : '',
   }
   const pdfPatient = {
-    name: workspaceAppointment?.patientName || '—',
-    uhid: workspaceAppointment?.patientMrn || workspaceAppointment?.patientId || '—',
+    name: workspaceAppointment?.patientName || displayPatient?.name || '—',
+    uhid: workspaceAppointment?.patientMrn || displayPatient?.displayId
+      || displayPatient?.id || workspaceAppointment?.patientId || '—',
     ageGender: [
       workspaceAppointment?.patientAge != null
         ? `${workspaceAppointment.patientAge} Yrs`
         : '',
       workspaceAppointment?.patientGender || '',
-    ].filter(Boolean).join(' / ') || '—',
-    visitDate: formatVisitDate(workspaceAppointment?.scheduledStartAt),
+      ].filter(Boolean).join(' / ') || [
+        displayPatient?.age != null ? `${displayPatient.age} Yrs` : '',
+        displayPatient?.gender || '',
+      ].filter(Boolean).join(' / ') || '—',
+    visitDate: formatVisitDate(completedVisitDate || workspaceAppointment?.scheduledStartAt),
   }
   const selectedCatalogIds = new Set(
     investigations
@@ -1251,7 +1293,7 @@ export default function ConsultationWorkspace({
                           <b>{title}</b>
                           {index === 0 ? (
                             <div className="review-assessment-summary">
-                              {chiefComplaint && <span>Complaint: {chiefComplaint}</span>}
+                              {chiefComplaint && <span>Chief complaint: {cleanComplaint(chiefComplaint)}</span>}
                               {clinicalExamination && (
                                 <div>
                                   <b>Clinical note:</b>
@@ -1271,12 +1313,18 @@ export default function ConsultationWorkspace({
                             <small>
                               {index === 1
                                 ? medicines.length
-                                  ? medicines
-                                      .map(
-                                        (item) =>
-                                          `${item.name} · ${item.dose} · ${item.frequency} · ${item.duration} ${item.unit} · ${item.foodTiming} · Qty ${item.quantity || '—'}`,
-                                      )
-                                      .join('; ')
+                                  ? <span className="review-medicine-list">
+                                      {medicines.map((item) => (
+                                        <span className="review-medicine-row" key={item.id}>
+                                          <b>{item.name}</b>
+                                          <span>{item.dose}</span>
+                                          <span>{item.frequency}</span>
+                                          <span>{item.duration} {item.unit}</span>
+                                          <span>{item.foodTiming}</span>
+                                          <b className="review-medicine-qty">Qty {item.quantity || '—'}</b>
+                                        </span>
+                                      ))}
+                                    </span>
                                   : 'No medicines added'
                                 : index === 2
                                   ? investigations.length
@@ -1657,7 +1705,7 @@ export default function ConsultationWorkspace({
           className="template-library-overlay prescription-preview-overlay"
           role="presentation"
           onMouseDown={(event) => {
-            if (event.target === event.currentTarget) setPrescriptionPreviewOpen(false)
+            if (event.target === event.currentTarget) closePrescriptionPreview()
           }}
         >
           <section
@@ -1694,9 +1742,16 @@ export default function ConsultationWorkspace({
                   <Printer size={15} /> Print
                 </button>
                 <button
+                  className="soft-button"
+                  type="button"
+                  onClick={() => window.print()}
+                >
+                  Download PDF
+                </button>
+                <button
                   className="icon-button small-icon"
                   aria-label="Close prescription preview"
-                  onClick={() => setPrescriptionPreviewOpen(false)}
+                  onClick={closePrescriptionPreview}
                 >
                   <X size={17} />
                 </button>
@@ -1714,6 +1769,13 @@ export default function ConsultationWorkspace({
                   labTests={investigations}
                 />
               </Suspense>
+            </div>
+            <div className="prescription-preview-footer">
+              <button className="soft-button" type="button" onClick={closePrescriptionPreview}>
+                {savedConsultation?.status === 'COMPLETED'
+                  ? 'Close / Back to Appointments'
+                  : 'Close preview'}
+              </button>
             </div>
           </section>
         </div>

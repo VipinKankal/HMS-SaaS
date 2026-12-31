@@ -6,6 +6,8 @@ import com.hms.modules.appointment.dto.response.AppointmentResponse;
 import com.hms.modules.clinical.dto.request.ConsultationRequest;
 import com.hms.modules.clinical.dto.request.InvestigationItemRequest;
 import com.hms.modules.clinical.dto.response.ConsultationResponse;
+import com.hms.modules.clinical.dto.response.ConsultationFollowUpResponse;
+import com.hms.modules.clinical.dto.response.InvestigationItemResponse;
 import com.hms.modules.clinical.repository.ConsultationRepository;
 import com.hms.modules.clinical.service.ConsultationService;
 import com.hms.modules.clinical.service.PrescriptionService;
@@ -24,6 +26,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.DayOfWeek;
 import java.time.LocalDateTime;
+import java.time.Instant;
+import java.math.BigDecimal;
 import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
@@ -31,7 +35,19 @@ import java.util.UUID;
 @Service
 public class DoctorConsultationWorkflowService {
     public record Workspace(AppointmentResponse appointment, UUID opdVisitId,
-                            ConsultationResponse consultation) {}
+                            ConsultationResponse consultation, PrescriptionSnapshot prescriptionSnapshot) {
+        public Workspace(AppointmentResponse appointment, UUID opdVisitId,
+                ConsultationResponse consultation) {
+            this(appointment, opdVisitId, consultation, null);
+        }
+    }
+
+    public record PrescriptionMedicineSnapshot(String name, String dose, String frequency,
+            Integer duration, String durationUnit, String foodTiming, String notes, BigDecimal qty) {}
+
+    public record PrescriptionSnapshot(UUID appointmentId, UUID visitId, UUID patientId, UUID branchId,
+            List<PrescriptionMedicineSnapshot> medicines, List<InvestigationItemResponse> investigations,
+            String advice, ConsultationFollowUpResponse followUp, Instant visitDate) {}
 
     private final AuthorizationService authorization;
     private final JdbcTemplate jdbc;
@@ -176,9 +192,10 @@ public class DoctorConsultationWorkflowService {
                         "Consultation not found"));
         if ("COMPLETED".equals(current.getStatus()) && "COMPLETED".equals(visit.getStatus())
                 && "COMPLETED".equals(appointment.status())) {
+            ConsultationResponse response = withDetails(
+                    com.hms.modules.clinical.mapper.ConsultationMapper.toResponse(current), visit.getId(), null);
             return new Workspace(appointment, visit.getId(),
-                    withDetails(com.hms.modules.clinical.mapper.ConsultationMapper.toResponse(current),
-                            visit.getId(), null));
+                    response, prescriptionSnapshot(appointment, visit, response));
         }
         if (!"IN_CONSULTATION".equals(visit.getStatus())) {
             throw new BusinessValidationException("CONSULTATION_NOT_STARTED",
@@ -197,8 +214,26 @@ public class DoctorConsultationWorkflowService {
         ConsultationResponse completed = consultationService.complete(current.getId());
         opdVisits.updateStatus(visit.getId(), "COMPLETED");
         AppointmentResponse completedAppointment = appointments.completeFromDoctorWorkflow(appointmentId);
+        ConsultationResponse completedResponse = withDetails(completed, visit.getId(), savedMedicines);
         return new Workspace(completedAppointment, visit.getId(),
-                withDetails(completed, visit.getId(), savedMedicines));
+                completedResponse, prescriptionSnapshot(completedAppointment, visit, completedResponse));
+    }
+
+    private PrescriptionSnapshot prescriptionSnapshot(AppointmentResponse appointment, OpdVisit visit,
+            ConsultationResponse consultation) {
+        return new PrescriptionSnapshot(
+                appointment.id(),
+                visit.getId(),
+                visit.getPatientId(),
+                visit.getBranchId(),
+                consultation.medicines().stream().map(medicine -> new PrescriptionMedicineSnapshot(
+                        medicine.name(), medicine.dose(), medicine.frequency(), medicine.duration(),
+                        medicine.durationUnit(), medicine.foodTiming(), medicine.notes(),
+                        medicine.quantity())).toList(),
+                consultation.investigations(),
+                consultation.advice(),
+                consultation.followUp(),
+                consultation.completedAt() == null ? visit.getCompletedAt() : consultation.completedAt());
     }
 
     private ConsultationRequest scopedRequest(OpdVisit visit, ConsultationRequest request) {

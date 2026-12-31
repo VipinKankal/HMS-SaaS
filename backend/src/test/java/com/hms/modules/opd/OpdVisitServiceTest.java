@@ -26,6 +26,7 @@ import com.hms.modules.opd.dto.request.OpdVisitRequest;
 import com.hms.modules.opd.dto.response.OpdVisitResponse;
 import com.hms.modules.opd.entity.OpdVisit;
 import com.hms.modules.opd.repository.OpdVisitRepository;
+import org.springframework.data.jpa.domain.Specification;
 import com.hms.modules.opd.service.NumberingService;
 import com.hms.modules.opd.service.OpdVisitService;
 @ExtendWith(MockitoExtension.class)
@@ -127,10 +128,13 @@ class OpdVisitServiceTest {
     void list_filtersByPatientAndStatus() {
         UUID patientId = UUID.randomUUID();
         Page<OpdVisit> page = new org.springframework.data.domain.PageImpl<>(java.util.List.of(new OpdVisit()));
-        when(repository.search(eq(organization), eq(branch), eq(patientId), org.mockito.ArgumentMatchers.isNull(), eq("REGISTERED"), org.mockito.ArgumentMatchers.isNull(), org.mockito.ArgumentMatchers.isNull(), any()))
+        when(repository.findAll(org.mockito.ArgumentMatchers.<Specification<OpdVisit>>any(),
+                any(org.springframework.data.domain.Pageable.class)))
                 .thenReturn(page);
         PageResponse<OpdVisitResponse> response = service.list(patientId, null, "REGISTERED", null, null, null, 0, 20);
         assertEquals(1, response.content().size());
+        verify(repository).findAll(org.mockito.ArgumentMatchers.<Specification<OpdVisit>>any(),
+                any(org.springframework.data.domain.Pageable.class));
     }
 
     @Test void foreignBranchVisitIsHidden() {

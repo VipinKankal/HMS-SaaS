@@ -34,6 +34,7 @@ import com.hms.modules.patientbilling.service.PatientCancellationAdjustmentServi
 import com.hms.modules.opd.service.NumberingService;
 import com.hms.modules.pricing.service.LaboratoryPricing;
 import com.hms.modules.doctor.repository.DoctorProfileRepository;
+import com.hms.modules.doctor.service.DoctorPortalService;
 
 @Service
 public class LabOrderService {
@@ -61,6 +62,7 @@ public class LabOrderService {
     private final LaboratoryPricing laboratoryPricing;
     private final LabOrderBillingService billingService;
     private final PatientCancellationAdjustmentService cancellationAdjustments;
+    private final DoctorPortalService doctorPortalService;
 
     public LabOrderService(LabOrderRepository repository,
             DoctorProfileRepository doctorProfileRepository,
@@ -72,7 +74,8 @@ public class LabOrderService {
             AuditService auditService,
             LaboratoryPricing laboratoryPricing,
             LabOrderBillingService billingService,
-            PatientCancellationAdjustmentService cancellationAdjustments) {
+            PatientCancellationAdjustmentService cancellationAdjustments,
+            DoctorPortalService doctorPortalService) {
         this.repository = repository;
         this.doctorProfileRepository = doctorProfileRepository;
         this.itemRepository = itemRepository;
@@ -84,6 +87,26 @@ public class LabOrderService {
         this.laboratoryPricing = laboratoryPricing;
         this.billingService = billingService;
         this.cancellationAdjustments = cancellationAdjustments;
+        this.doctorPortalService = doctorPortalService;
+    }
+
+    public void requireResultViewPermission() {
+        if (authorizationService.hasPermission("LAB_RESULT_VIEW")) {
+            return;
+        }
+        authorizationService.requireRole("DOCTOR");
+        authorizationService.requirePermission("DOCTOR_CLINICAL_RECORD_VIEW");
+    }
+
+    @Transactional(readOnly = true)
+    public LabOrder requireResultViewOrder(UUID id) {
+        requireResultViewPermission();
+        LabOrder order = requireOrder(id);
+        if (!authorizationService.hasPermission("LAB_RESULT_VIEW")) {
+            doctorPortalService.recordDiagnosticView(
+                    order.getPatientId(), null, order.getId(), "PATHOLOGY");
+        }
+        return order;
     }
 
     @Transactional(readOnly = true)

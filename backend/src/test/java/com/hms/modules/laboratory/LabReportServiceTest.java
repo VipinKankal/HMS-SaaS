@@ -60,7 +60,7 @@ class LabReportServiceTest {
     @Test
     void reportLookupRequiresLabResultViewPermission() {
         org.mockito.Mockito.doThrow(new AuthorizationException("ACCESS_DENIED", "Missing permission"))
-                .when(authorizationService).requirePermission("LAB_RESULT_VIEW");
+                .when(orderService).requireResultViewOrder(any());
 
         assertThatThrownBy(() -> service.getByOrder(UUID.randomUUID()))
                 .isInstanceOf(AuthorizationException.class);
@@ -126,7 +126,7 @@ class LabReportServiceTest {
     void getByOrderThrowsWhenNoReportExists() {
         UUID organizationId = UUID.randomUUID();
         LabOrder order = order(organizationId);
-        when(orderService.requireOrder(order.getId())).thenReturn(order);
+        when(orderService.requireResultViewOrder(order.getId())).thenReturn(order);
         when(repository.findFirstByLabOrderIdOrderByCreatedAtDesc(order.getId())).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> service.getByOrder(order.getId()))

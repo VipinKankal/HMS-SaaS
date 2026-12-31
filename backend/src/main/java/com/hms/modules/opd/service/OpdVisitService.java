@@ -17,6 +17,7 @@ import com.hms.modules.opd.entity.OpdVisit;
 import com.hms.modules.opd.mapper.OpdVisitMapper;
 import com.hms.modules.opd.policy.OpdVisitStatusTransitionPolicy;
 import com.hms.modules.opd.repository.OpdVisitRepository;
+import com.hms.modules.opd.repository.OpdVisitSpecifications;
 
 @Service
 public class OpdVisitService {
@@ -53,9 +54,10 @@ public class OpdVisitService {
                 Sort.by(Sort.Direction.DESC, "createdAt"));
 
         authorization.requirePermission("OPD_VIEW");
-        Page<OpdVisit> results = repository.search(authorization.requireOrganizationId(),
-                authorization.requireBranchId(),
-                patientId, doctorId, status, from == null ? visitDate : from, to, pageRequest);
+        var criteria = OpdVisitSpecifications.search(authorization.requireOrganizationId(),
+                authorization.requireBranchId(), patientId, doctorId, status,
+                from == null ? visitDate : from, to);
+        Page<OpdVisit> results = repository.findAll(criteria, pageRequest);
         return PageResponse.from(results, OpdVisitMapper::toResponse);
     }
 

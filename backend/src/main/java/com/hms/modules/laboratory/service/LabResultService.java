@@ -70,9 +70,9 @@ public class LabResultService {
 
     @Transactional(readOnly = true)
     public LabResultResponse getByOrderItem(UUID labOrderItemId) {
-        authorizationService.requirePermission("LAB_RESULT_VIEW");
+        orderService.requireResultViewPermission();
         LabOrderItem item = requireItem(labOrderItemId);
-        LabOrder order = orderService.requireOrder(item.getLabOrderId());
+        LabOrder order = orderService.requireResultViewOrder(item.getLabOrderId());
         authorizationService.requireOrganizationMatch(order.getOrganizationId());
         UUID currentBranch = authorizationService.currentUser().branch().orElse(null);
         if (currentBranch != null && !currentBranch.equals(order.getBranchId())) {
@@ -83,8 +83,7 @@ public class LabResultService {
 
     @Transactional(readOnly = true)
     public List<LabResultResponse> listByOrder(UUID labOrderId) {
-        authorizationService.requirePermission("LAB_RESULT_VIEW");
-        com.hms.modules.laboratory.entity.LabOrder order = orderService.requireOrder(labOrderId);
+        com.hms.modules.laboratory.entity.LabOrder order = orderService.requireResultViewOrder(labOrderId);
         authorizationService.requireOrganizationMatch(order.getOrganizationId());
         List<LabOrderItem> items = itemRepository.findByLabOrderId(labOrderId);
         List<UUID> itemIds = items.stream().map(value -> value.getId()).toList();

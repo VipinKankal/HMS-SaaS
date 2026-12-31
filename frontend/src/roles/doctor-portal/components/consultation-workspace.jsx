@@ -289,6 +289,7 @@ export default function ConsultationWorkspace({
         duration: medicine.durationValue == null ? '' : String(medicine.durationValue),
         unit: durationUnits[medicine.durationUnit] || medicine.durationUnit || 'Days',
         foodTiming: foodTimings[medicine.foodTiming] || medicine.foodTiming || '',
+        quantity: medicine.quantity == null ? '' : String(medicine.quantity),
       })
       return added
     }, [])
@@ -458,6 +459,7 @@ export default function ConsultationWorkspace({
           duration: medicine.duration == null ? '' : String(medicine.duration),
           unit: medicine.durationUnit || 'Days',
           foodTiming: medicine.foodTiming || '',
+          quantity: medicine.quantity == null ? '' : String(medicine.quantity),
           notes: medicine.notes || '',
         })))
         setInvestigations((consultation?.investigations || []).map(toWorkspaceInvestigation))
@@ -522,6 +524,9 @@ export default function ConsultationWorkspace({
       duration: Number(medicine.duration),
       durationUnit: medicine.unit,
       foodTiming: medicine.foodTiming,
+      quantity: medicine.quantity === '' || medicine.quantity == null
+        ? null
+        : Number(medicine.quantity),
       notes: medicine.notes || '',
     })),
     followUp: {
@@ -630,13 +635,27 @@ export default function ConsultationWorkspace({
     ? pdfDoctor.name
     : `${pdfDoctor.name} (${pdfDoctor.qualification})`
   const pdfHospital = hospital || doctorProfile?.hospital || workspaceAppointment?.hospital
+  const pdfFollowUpLabel = followUpRequired
+    ? followUpDate
+      ? `${new Intl.DateTimeFormat('en-GB', {
+          day: 'numeric',
+          month: 'long',
+          year: 'numeric',
+          timeZone: 'UTC',
+        }).format(new Date(`${followUpDate}T00:00:00Z`))}${followUpTime ? ` · ${followUpTime}` : ''}`
+      : 'Date and time not selected'
+    : ''
   const pdfClinicalData = {
     clinicalNotes: {
       chiefComplaints: chiefComplaint,
+      examination: clinicalExamination,
       diagnosis,
     },
     medications: medicines,
     advice: careAdvice ? [careAdvice] : [],
+    followUpLabel: pdfFollowUpLabel,
+    followUpDate: followUpRequired ? followUpDate : '',
+    followUpTime: followUpRequired ? followUpTime : '',
   }
   const pdfPatient = {
     name: workspaceAppointment?.patientName || '—',
@@ -1255,7 +1274,7 @@ export default function ConsultationWorkspace({
                                   ? medicines
                                       .map(
                                         (item) =>
-                                          `${item.name} · ${item.dose} · ${item.frequency} · ${item.duration} ${item.unit} · ${item.foodTiming}`,
+                                          `${item.name} · ${item.dose} · ${item.frequency} · ${item.duration} ${item.unit} · ${item.foodTiming} · Qty ${item.quantity || '—'}`,
                                       )
                                       .join('; ')
                                   : 'No medicines added'
@@ -1601,6 +1620,7 @@ export default function ConsultationWorkspace({
                                 medicine.durationValue != null
                                   ? `${medicine.durationValue} ${medicine.durationUnit || 'days'}`
                                   : null,
+                                medicine.quantity != null ? `Qty ${medicine.quantity}` : null,
                                 medicine.foodTiming]
                                 .filter(Boolean)
                                 .join(' · ') || 'No dose details'}

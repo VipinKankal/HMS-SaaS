@@ -149,6 +149,7 @@ public class PrescriptionService {
             item.setDurationValue(medicine.duration());
             item.setDurationUnit(medicine.durationUnit());
             item.setFoodTiming(medicine.foodTiming());
+            item.setQuantity(medicine.quantity());
             item.setInstructions(medicine.notes());
             item.setCreatedAt(now);
             item.setUpdatedAt(now);
@@ -159,7 +160,8 @@ public class PrescriptionService {
                 "Prescription", saved.getId(), saved.getPatientId(), before, after);
         return items.stream().map(item -> new ConsultationMedicineResponse(
                 item.getMedicineName(), item.getDosage(), item.getFrequency(), item.getDurationValue(),
-                item.getDurationUnit(), item.getFoodTiming(), item.getInstructions())).toList();
+                item.getDurationUnit(), item.getFoodTiming(), item.getInstructions(),
+                item.getQuantity())).toList();
     }
 
     @Transactional(readOnly = true)
@@ -173,7 +175,8 @@ public class PrescriptionService {
         return itemRepository.findByPrescriptionId(latest.getId()).stream()
                 .map(item -> new ConsultationMedicineResponse(
                         item.getMedicineName(), item.getDosage(), item.getFrequency(), item.getDurationValue(),
-                        item.getDurationUnit(), item.getFoodTiming(), item.getInstructions()))
+                        item.getDurationUnit(), item.getFoodTiming(), item.getInstructions(),
+                        item.getQuantity()))
                 .toList();
     }
 

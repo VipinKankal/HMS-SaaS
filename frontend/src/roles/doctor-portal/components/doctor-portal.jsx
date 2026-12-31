@@ -1,10 +1,10 @@
-'use client'
+'use client';
 
-import './doctor-portal.css'
+import './doctor-portal.css';
 
-import { useLocation, useNavigate } from 'react-router-dom'
-import { useRef, useMemo, useState, useEffect, useCallback } from 'react'
-import { Select, MenuItem, TextField, IconButton, Pagination, InputAdornment } from '@mui/material'
+import { useLocation, useNavigate } from 'react-router-dom';
+import { useRef, useMemo, useState, useEffect, useCallback } from 'react';
+import { Select, MenuItem, TextField, IconButton, Pagination, InputAdornment } from '@mui/material';
 import {
   X,
   Eye,
@@ -29,33 +29,39 @@ import {
   ClipboardList,
   MoreHorizontal,
   LayoutDashboard,
-} from 'lucide-react'
+} from 'lucide-react';
 
-import PatientProfile from './patient-profile'
-import { fFromNow } from '../../../utils/format-time'
-import ConsultationWorkspace from './consultation-workspace'
-import { getSessionManager } from '../../../services/sessionManager'
-import { clearConsultationDraft } from '../services/consultationDraftStore'
-import { HospitalLogoutControl } from '../../../components/HospitalLogoutDialog'
-import { doses, durations, foodTimings, frequencies, medicineSuggestions } from './medicine-options'
+import PatientProfile from './patient-profile';
+import { fFromNow } from '../../../utils/format-time';
+import ConsultationWorkspace from './consultation-workspace';
+import { getSessionManager } from '../../../services/sessionManager';
+import { clearConsultationDraft } from '../services/consultationDraftStore';
+import { HospitalLogoutControl } from '../../../components/HospitalLogoutDialog';
+import {
+  doses,
+  durations,
+  foodTimings,
+  frequencies,
+  medicineSuggestions,
+} from './medicine-options';
 import {
   fetchDoctorAppointments,
   startDoctorConsultation,
   fetchDoctorAppointmentsPage,
-} from '../services/doctorAppointmentApi'
+} from '../services/doctorAppointmentApi';
 import {
   fetchDoctorProfile,
   fetchDoctorPatientsPage,
   fetchDoctorDiagnosticsPage,
   recordDoctorDiagnosticView,
-} from '../services/doctorPortalApi'
+} from '../services/doctorPortalApi';
 import {
   createDoctorCareTemplate,
   deleteDoctorCareTemplate,
   fetchDoctorCareTemplates,
   updateDoctorCareTemplate,
   updateDoctorCareTemplateFavorite,
-} from '../services/doctorCareTemplateApi'
+} from '../services/doctorCareTemplateApi';
 
 const initialPatients = [
   {
@@ -154,7 +160,7 @@ const initialPatients = [
     allergy: 'None recorded',
     vitals: '122/80 · 77 bpm · 98.4°F',
   },
-]
+];
 const initialAppointments = [
   {
     id: 'APT-1001',
@@ -210,7 +216,7 @@ const initialAppointments = [
     room: 'Room 3',
     status: 'Cancelled',
   },
-]
+];
 const initialTemplates = [
   {
     id: 'TPL-01',
@@ -242,7 +248,7 @@ const initialTemplates = [
     medicines: [],
     favorite: false,
   },
-]
+];
 const navigation = [
   { name: 'Dashboard', icon: LayoutDashboard },
   { name: 'Appointments', icon: CalendarDays },
@@ -251,7 +257,7 @@ const navigation = [
   { name: 'Patient History', icon: ClipboardList },
   { name: 'Lab & Radiology', icon: FlaskConical },
   { name: 'My Templates', icon: FileText },
-]
+];
 const doctorSectionPaths = {
   Dashboard: 'dashboard',
   Appointments: 'appointments',
@@ -260,32 +266,41 @@ const doctorSectionPaths = {
   'Patient History': 'patient-history',
   'Lab & Radiology': 'lab-radiology',
   'My Templates': 'templates',
-}
-const ACTIVE_CONSULTATION_KEY = 'doctor.active-consultation-appointment-id'
+};
+const ACTIVE_CONSULTATION_KEY = 'doctor.active-consultation-appointment-id';
 
 function sectionFromPath(pathname) {
-  const sectionPath = pathname.split('/').filter(Boolean)[1]
-  return Object.entries(doctorSectionPaths).find(([, path]) => path === sectionPath)?.[0] || 'Dashboard'
+  const sectionPath = pathname.split('/').filter(Boolean)[1];
+  return (
+    Object.entries(doctorSectionPaths).find(([, path]) => path === sectionPath)?.[0] || 'Dashboard'
+  );
 }
 function Status({ children }) {
   return (
     <span className={`portal-status ${children.toLowerCase().replaceAll(/[^a-z]+/g, '-')}`}>
       {children}
     </span>
-  )
+  );
 }
 function DoctorAccount({ profile, profileError }) {
-  const [open, setOpen] = useState(false)
-  const authUser = getSessionManager('DOCTOR').getAuth()?.user || {}
-  const name = profile?.fullName
-    || authUser.fullName
-    || [authUser.firstName, authUser.middleName, authUser.lastName].filter(Boolean).join(' ')
-    || authUser.name
-    || authUser.email
-    || 'Doctor'
-  const department = profile?.department || authUser.department || profile?.designation || 'Doctor'
-  const initials = name.replace(/^Dr\.?\s*/i, '').split(/\s+/).filter(Boolean)
-    .slice(0, 2).map((part) => part[0]).join('').toUpperCase()
+  const [open, setOpen] = useState(false);
+  const authUser = getSessionManager('DOCTOR').getAuth()?.user || {};
+  const name =
+    profile?.fullName ||
+    authUser.fullName ||
+    [authUser.firstName, authUser.middleName, authUser.lastName].filter(Boolean).join(' ') ||
+    authUser.name ||
+    authUser.email ||
+    'Doctor';
+  const department = profile?.department || authUser.department || profile?.designation || 'Doctor';
+  const initials = name
+    .replace(/^Dr\.?\s*/i, '')
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0])
+    .join('')
+    .toUpperCase();
 
   return (
     <div className="portal-user">
@@ -293,7 +308,11 @@ function DoctorAccount({ profile, profileError }) {
       <span>
         <b>{name}</b>
         <small>{department}</small>
-        {profileError && <small className="portal-account-error" role="alert">Profile unavailable</small>}
+        {profileError && (
+          <small className="portal-account-error" role="alert">
+            Profile unavailable
+          </small>
+        )}
       </span>
       <button
         type="button"
@@ -310,7 +329,7 @@ function DoctorAccount({ profile, profileError }) {
         </div>
       )}
     </div>
-  )
+  );
 }
 function Panel({ title, kicker, action, children, className = '' }) {
   return (
@@ -324,7 +343,7 @@ function Panel({ title, kicker, action, children, className = '' }) {
       </div>
       {children}
     </section>
-  )
+  );
 }
 function PageHeading({ title, subtitle, action }) {
   return (
@@ -336,13 +355,15 @@ function PageHeading({ title, subtitle, action }) {
       </div>
       {action}
     </div>
-  )
+  );
 }
 function isTodayInHospitalTimezone(value) {
-  if (!value) return false
-  const options = { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' }
-  return new Date(value).toLocaleDateString('en-CA', options)
-    === new Date().toLocaleDateString('en-CA', options)
+  if (!value) return false;
+  const options = { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' };
+  return (
+    new Date(value).toLocaleDateString('en-CA', options) ===
+    new Date().toLocaleDateString('en-CA', options)
+  );
 }
 function SearchBox({ value, onChange, placeholder }) {
   return (
@@ -354,128 +375,128 @@ function SearchBox({ value, onChange, placeholder }) {
         placeholder={placeholder}
       />
     </label>
-  )
+  );
 }
 export default function DoctorPortal() {
-  const location = useLocation()
-  const routerNavigate = useNavigate()
-  const hasDoctorAuth = Boolean(getSessionManager('DOCTOR').getAuth()?.accessToken)
-  const section = sectionFromPath(location.pathname)
-  const sectionRef = useRef(section)
-  sectionRef.current = section
-  const appointmentIdFromUrl = new URLSearchParams(location.search).get('appointmentId')
+  const location = useLocation();
+  const routerNavigate = useNavigate();
+  const hasDoctorAuth = Boolean(getSessionManager('DOCTOR').getAuth()?.accessToken);
+  const section = sectionFromPath(location.pathname);
+  const sectionRef = useRef(section);
+  sectionRef.current = section;
+  const appointmentIdFromUrl = new URLSearchParams(location.search).get('appointmentId');
   const [patients, setPatients] = useState(() =>
-    getSessionManager('DOCTOR').getAuth()?.accessToken ? [] : initialPatients,
-  )
+    getSessionManager('DOCTOR').getAuth()?.accessToken ? [] : initialPatients
+  );
   const [appointments, setAppointments] = useState(() =>
-    getSessionManager('DOCTOR').getAuth()?.accessToken ? [] : initialAppointments,
-  )
-  const [appointmentsLoading, setAppointmentsLoading] = useState(false)
-  const [appointmentsError, setAppointmentsError] = useState('')
-  const [doctorProfile, setDoctorProfile] = useState(null)
-  const [doctorProfileError, setDoctorProfileError] = useState('')
-  const [appointmentPageData, setAppointmentPageData] = useState(null)
-  const [patientPageData, setPatientPageData] = useState(null)
-  const [diagnosticPageData, setDiagnosticPageData] = useState(null)
-  const [portalListLoading, setPortalListLoading] = useState(false)
-  const [portalListError, setPortalListError] = useState('')
+    getSessionManager('DOCTOR').getAuth()?.accessToken ? [] : initialAppointments
+  );
+  const [appointmentsLoading, setAppointmentsLoading] = useState(false);
+  const [appointmentsError, setAppointmentsError] = useState('');
+  const [doctorProfile, setDoctorProfile] = useState(null);
+  const [doctorProfileError, setDoctorProfileError] = useState('');
+  const [appointmentPageData, setAppointmentPageData] = useState(null);
+  const [patientPageData, setPatientPageData] = useState(null);
+  const [diagnosticPageData, setDiagnosticPageData] = useState(null);
+  const [portalListLoading, setPortalListLoading] = useState(false);
+  const [portalListError, setPortalListError] = useState('');
   const [templates, setTemplates] = useState(() =>
-    getSessionManager('DOCTOR').getAuth()?.accessToken ? [] : initialTemplates,
-  )
-  const [search, setSearch] = useState('')
-  const [templateSearch, setTemplateSearch] = useState('')
-  const [debouncedTemplateSearch, setDebouncedTemplateSearch] = useState('')
-  const [favoriteTemplatesOnly, setFavoriteTemplatesOnly] = useState(false)
-  const [templatePage, setTemplatePage] = useState(1)
-  const [templatePageSize, setTemplatePageSize] = useState(9)
-  const [appointmentPage, setAppointmentPage] = useState(1)
-  const [patientPage, setPatientPage] = useState(1)
-  const [reportPage, setReportPage] = useState(1)
-  const [filter, setFilter] = useState('All')
-  const [diagnosticFilter, setDiagnosticFilter] = useState('All')
-  const [diagnosticScope, setDiagnosticScope] = useState('MY_PATIENTS')
-  const [diagnosticRetry, setDiagnosticRetry] = useState(0)
-  const [selectedPatient, setSelectedPatient] = useState(null)
-  const [consultationPatient, setConsultationPatient] = useState(null)
-  const [consultationType, setConsultationType] = useState()
-  const [consultationAppointment, setConsultationAppointment] = useState(null)
-  const [templateDetails, setTemplateDetails] = useState(null)
-  const [templateToDelete, setTemplateToDelete] = useState(null)
-  const [templateDeleteError, setTemplateDeleteError] = useState('')
-  const [templateDeleting, setTemplateDeleting] = useState(false)
-  const [templateEditing, setTemplateEditing] = useState(null)
-  const [favoriteUpdatingIds, setFavoriteUpdatingIds] = useState(() => new Set())
-  const [startingAppointmentId, setStartingAppointmentId] = useState('')
-  const [report, setReport] = useState(null)
-  const [toast, setToast] = useState('')
-  const toastTimer = useRef(null)
-  const templateActionController = useRef(null)
-  const auditedDiagnosticViews = useRef(new Set())
-  const pendingDiagnosticViews = useRef(new Set())
-  const [menuOpen, setMenuOpen] = useState(false)
-  const [templateOpen, setTemplateOpen] = useState(false)
+    getSessionManager('DOCTOR').getAuth()?.accessToken ? [] : initialTemplates
+  );
+  const [search, setSearch] = useState('');
+  const [templateSearch, setTemplateSearch] = useState('');
+  const [debouncedTemplateSearch, setDebouncedTemplateSearch] = useState('');
+  const [favoriteTemplatesOnly, setFavoriteTemplatesOnly] = useState(false);
+  const [templatePage, setTemplatePage] = useState(1);
+  const [templatePageSize, setTemplatePageSize] = useState(9);
+  const [appointmentPage, setAppointmentPage] = useState(1);
+  const [patientPage, setPatientPage] = useState(1);
+  const [reportPage, setReportPage] = useState(1);
+  const [filter, setFilter] = useState('All');
+  const [diagnosticFilter, setDiagnosticFilter] = useState('All');
+  const [diagnosticScope, setDiagnosticScope] = useState('MY_PATIENTS');
+  const [diagnosticRetry, setDiagnosticRetry] = useState(0);
+  const [selectedPatient, setSelectedPatient] = useState(null);
+  const [consultationPatient, setConsultationPatient] = useState(null);
+  const [consultationType, setConsultationType] = useState();
+  const [consultationAppointment, setConsultationAppointment] = useState(null);
+  const [templateDetails, setTemplateDetails] = useState(null);
+  const [templateToDelete, setTemplateToDelete] = useState(null);
+  const [templateDeleteError, setTemplateDeleteError] = useState('');
+  const [templateDeleting, setTemplateDeleting] = useState(false);
+  const [templateEditing, setTemplateEditing] = useState(null);
+  const [favoriteUpdatingIds, setFavoriteUpdatingIds] = useState(() => new Set());
+  const [startingAppointmentId, setStartingAppointmentId] = useState('');
+  const [report, setReport] = useState(null);
+  const [toast, setToast] = useState('');
+  const toastTimer = useRef(null);
+  const templateActionController = useRef(null);
+  const auditedDiagnosticViews = useRef(new Set());
+  const pendingDiagnosticViews = useRef(new Set());
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [templateOpen, setTemplateOpen] = useState(false);
   const notify = useCallback((message) => {
-    setToast(message)
-    if (toastTimer.current) window.clearTimeout(toastTimer.current)
-    toastTimer.current = window.setTimeout(() => setToast(''), 2400)
-  }, [])
+    setToast(message);
+    if (toastTimer.current) window.clearTimeout(toastTimer.current);
+    toastTimer.current = window.setTimeout(() => setToast(''), 2400);
+  }, []);
   const openDiagnosticReport = async (item) => {
     if (!item.crossDoctor) {
-      setReport(item)
-      return
+      setReport(item);
+      return;
     }
-    const targetId = item.reportId || item.orderId
+    const targetId = item.reportId || item.orderId;
     if (!item.orderId || !targetId) {
-      notify('This report cannot be opened because its audit reference is unavailable.')
-      return
+      notify('This report cannot be opened because its audit reference is unavailable.');
+      return;
     }
-    const key = `${item.department}:${targetId}`
+    const key = `${item.department}:${targetId}`;
     if (auditedDiagnosticViews.current.has(key)) {
-      setReport(item)
-      return
+      setReport(item);
+      return;
     }
-    if (pendingDiagnosticViews.current.has(key)) return
-    pendingDiagnosticViews.current.add(key)
+    if (pendingDiagnosticViews.current.has(key)) return;
+    pendingDiagnosticViews.current.add(key);
     try {
-      await recordDoctorDiagnosticView(item)
-      auditedDiagnosticViews.current.add(key)
-      setReport(item)
+      await recordDoctorDiagnosticView(item);
+      auditedDiagnosticViews.current.add(key);
+      setReport(item);
     } catch (failure) {
-      notify(failure.message || 'Cross-doctor report access could not be audited.')
+      notify(failure.message || 'Cross-doctor report access could not be audited.');
     } finally {
-      pendingDiagnosticViews.current.delete(key)
+      pendingDiagnosticViews.current.delete(key);
     }
-  }
+  };
   useEffect(() => {
-    if (!hasDoctorAuth) return undefined
-    let active = true
-    const controller = new AbortController()
-    setDoctorProfileError('')
+    if (!hasDoctorAuth) return undefined;
+    let active = true;
+    const controller = new AbortController();
+    setDoctorProfileError('');
     fetchDoctorProfile({ signal: controller.signal })
       .then((profile) => {
-        if (active) setDoctorProfile(profile)
+        if (active) setDoctorProfile(profile);
       })
       .catch((failure) => {
         if (active && !controller.signal.aborted) {
-          setDoctorProfileError(failure.message || 'Doctor profile could not be loaded.')
+          setDoctorProfileError(failure.message || 'Doctor profile could not be loaded.');
         }
-      })
+      });
     return () => {
-      active = false
-      controller.abort()
-    }
-  }, [hasDoctorAuth])
+      active = false;
+      controller.abort();
+    };
+  }, [hasDoctorAuth]);
   useEffect(() => {
-    if (!getSessionManager('DOCTOR').getAuth()?.accessToken) return undefined
-    let active = true
-    const controller = new AbortController()
-    setAppointmentsLoading(true)
-    setAppointmentsError('')
+    if (!getSessionManager('DOCTOR').getAuth()?.accessToken) return undefined;
+    let active = true;
+    const controller = new AbortController();
+    setAppointmentsLoading(true);
+    setAppointmentsError('');
     fetchDoctorAppointments({ signal: controller.signal })
       .then((rows) => {
-        if (!active) return
-        setAppointments(rows)
-        const byPatient = new Map()
+        if (!active) return;
+        setAppointments(rows);
+        const byPatient = new Map();
         rows.forEach((item) => {
           if (!byPatient.has(item.patientId)) {
             byPatient.set(item.patientId, {
@@ -487,65 +508,68 @@ export default function DoctorPortal() {
               phone: item.patientPhone || '',
               lastVisit: 'Assigned appointment',
               status: 'Active',
-            })
+            });
           }
-        })
-        setPatients([...byPatient.values()])
+        });
+        setPatients([...byPatient.values()]);
       })
       .catch((failure) => {
-        if (!active || controller.signal.aborted) return
-        setAppointments([])
-        setPatients([])
-        setAppointmentsError(failure.message || 'Doctor appointments could not be loaded.')
+        if (!active || controller.signal.aborted) return;
+        setAppointments([]);
+        setPatients([]);
+        setAppointmentsError(failure.message || 'Doctor appointments could not be loaded.');
       })
       .finally(() => {
-        if (active) setAppointmentsLoading(false)
-      })
+        if (active) setAppointmentsLoading(false);
+      });
     return () => {
-      active = false
-      controller.abort()
-    }
-  }, [])
+      active = false;
+      controller.abort();
+    };
+  }, []);
   useEffect(() => {
-    if (!hasDoctorAuth || section !== 'Appointments') return undefined
-    let active = true
-    const controller = new AbortController()
-    setAppointmentPageData(null)
-    setPortalListLoading(true)
-    setPortalListError('')
+    if (!hasDoctorAuth || section !== 'Appointments') return undefined;
+    let active = true;
+    const controller = new AbortController();
+    setAppointmentPageData(null);
+    setPortalListLoading(true);
+    setPortalListError('');
     fetchDoctorAppointmentsPage({
       page: appointmentPage,
       size: 7,
       status: filter === 'Waiting' ? 'WAITING' : filter === 'Completed' ? 'COMPLETED' : undefined,
-      consultationType: filter === 'Follow-up'
-        ? 'FOLLOW_UP'
-        : filter === 'Consultation' ? 'CONSULTATION' : undefined,
+      consultationType:
+        filter === 'Follow-up'
+          ? 'FOLLOW_UP'
+          : filter === 'Consultation'
+            ? 'CONSULTATION'
+            : undefined,
       query: search,
       signal: controller.signal,
     })
       .then((data) => {
-        if (active) setAppointmentPageData(data)
+        if (active) setAppointmentPageData(data);
       })
       .catch((failure) => {
-        if (!active || controller.signal.aborted) return
-        setAppointmentPageData(null)
-        setPortalListError(failure.message || 'Appointments could not be loaded.')
+        if (!active || controller.signal.aborted) return;
+        setAppointmentPageData(null);
+        setPortalListError(failure.message || 'Appointments could not be loaded.');
       })
       .finally(() => {
-        if (active) setPortalListLoading(false)
-      })
+        if (active) setPortalListLoading(false);
+      });
     return () => {
-      active = false
-      controller.abort()
-    }
-  }, [appointmentPage, filter, hasDoctorAuth, search, section])
+      active = false;
+      controller.abort();
+    };
+  }, [appointmentPage, filter, hasDoctorAuth, search, section]);
   useEffect(() => {
-    if (!hasDoctorAuth || section !== 'My Patients') return undefined
-    let active = true
-    const controller = new AbortController()
-    setPatientPageData(null)
-    setPortalListLoading(true)
-    setPortalListError('')
+    if (!hasDoctorAuth || section !== 'My Patients') return undefined;
+    let active = true;
+    const controller = new AbortController();
+    setPatientPageData(null);
+    setPortalListLoading(true);
+    setPortalListError('');
     fetchDoctorPatientsPage({
       page: patientPage,
       size: 7,
@@ -574,29 +598,29 @@ export default function DoctorPortal() {
                   })
                 : '—',
             })),
-          })
+          });
         }
       })
       .catch((failure) => {
-        if (!active || controller.signal.aborted) return
-        setPatientPageData(null)
-        setPortalListError(failure.message || 'Assigned patients could not be loaded.')
+        if (!active || controller.signal.aborted) return;
+        setPatientPageData(null);
+        setPortalListError(failure.message || 'Assigned patients could not be loaded.');
       })
       .finally(() => {
-        if (active) setPortalListLoading(false)
-      })
+        if (active) setPortalListLoading(false);
+      });
     return () => {
-      active = false
-      controller.abort()
-    }
-  }, [hasDoctorAuth, patientPage, search, section])
+      active = false;
+      controller.abort();
+    };
+  }, [hasDoctorAuth, patientPage, search, section]);
   useEffect(() => {
-    if (!hasDoctorAuth || section !== 'Lab & Radiology') return undefined
-    let active = true
-    const controller = new AbortController()
-    setDiagnosticPageData(null)
-    setPortalListLoading(true)
-    setPortalListError('')
+    if (!hasDoctorAuth || section !== 'Lab & Radiology') return undefined;
+    let active = true;
+    const controller = new AbortController();
+    setDiagnosticPageData(null);
+    setPortalListLoading(true);
+    setPortalListError('');
     fetchDoctorDiagnosticsPage({
       page: reportPage,
       size: 7,
@@ -606,67 +630,81 @@ export default function DoctorPortal() {
       signal: controller.signal,
     })
       .then((data) => {
-        if (active) setDiagnosticPageData(data)
+        if (active) setDiagnosticPageData(data);
       })
       .catch((failure) => {
-        if (!active || controller.signal.aborted) return
-        setDiagnosticPageData(null)
-        setPortalListError(failure.message || 'Diagnostic records could not be loaded.')
+        if (!active || controller.signal.aborted) return;
+        setDiagnosticPageData(null);
+        setPortalListError(failure.message || 'Diagnostic records could not be loaded.');
       })
       .finally(() => {
-        if (active) setPortalListLoading(false)
-      })
+        if (active) setPortalListLoading(false);
+      });
     return () => {
-      active = false
-      controller.abort()
-    }
-  }, [diagnosticFilter, diagnosticRetry, diagnosticScope, hasDoctorAuth, reportPage, search, section])
+      active = false;
+      controller.abort();
+    };
+  }, [
+    diagnosticFilter,
+    diagnosticRetry,
+    diagnosticScope,
+    hasDoctorAuth,
+    reportPage,
+    search,
+    section,
+  ]);
   useEffect(() => {
-    if (!getSessionManager('DOCTOR').getAuth()?.accessToken
-      || !['Consultations', 'My Templates'].includes(section)) return undefined
-    let active = true
-    const controller = new AbortController()
+    if (
+      !getSessionManager('DOCTOR').getAuth()?.accessToken ||
+      !['Consultations', 'My Templates'].includes(section)
+    )
+      return undefined;
+    let active = true;
+    const controller = new AbortController();
     fetchDoctorCareTemplates({ signal: controller.signal })
       .then((rows) => {
-        if (active) setTemplates(rows)
+        if (active) setTemplates(rows);
       })
       .catch((failure) => {
-        if (!active || controller.signal.aborted || sectionRef.current !== section) return
-        notify(failure.message || 'Care templates could not be loaded.')
-      })
+        if (!active || controller.signal.aborted || sectionRef.current !== section) return;
+        notify(failure.message || 'Care templates could not be loaded.');
+      });
     return () => {
-      active = false
-      controller.abort()
-    }
-  }, [notify, section])
+      active = false;
+      controller.abort();
+    };
+  }, [notify, section]);
   useEffect(() => {
-    const timer = window.setTimeout(() => setDebouncedTemplateSearch(templateSearch.trim()), 275)
-    return () => window.clearTimeout(timer)
-  }, [templateSearch])
+    const timer = window.setTimeout(() => setDebouncedTemplateSearch(templateSearch.trim()), 275);
+    return () => window.clearTimeout(timer);
+  }, [templateSearch]);
   useEffect(() => {
-    if (!getSessionManager('DOCTOR').getAuth()?.accessToken) return undefined
-    const storedId = sessionStorage.getItem(ACTIVE_CONSULTATION_KEY)
-    if (!storedId) return undefined
-    const appointment = appointments.find((item) => item.appointmentId === storedId)
+    if (!getSessionManager('DOCTOR').getAuth()?.accessToken) return undefined;
+    const storedId = sessionStorage.getItem(ACTIVE_CONSULTATION_KEY);
+    if (!storedId) return undefined;
+    const appointment = appointments.find((item) => item.appointmentId === storedId);
     if (appointment && ['Completed', 'Cancelled'].includes(appointment.status)) {
-      sessionStorage.removeItem(ACTIVE_CONSULTATION_KEY)
-      clearConsultationDraft(storedId)
+      sessionStorage.removeItem(ACTIVE_CONSULTATION_KEY);
+      clearConsultationDraft(storedId);
     }
-    return undefined
-  }, [appointments])
-  useEffect(() => () => {
-    templateActionController.current?.abort()
-    if (toastTimer.current) window.clearTimeout(toastTimer.current)
-  }, [])
+    return undefined;
+  }, [appointments]);
+  useEffect(
+    () => () => {
+      templateActionController.current?.abort();
+      if (toastTimer.current) window.clearTimeout(toastTimer.current);
+    },
+    []
+  );
   useEffect(() => {
-    templateActionController.current?.abort()
-  }, [section])
+    templateActionController.current?.abort();
+  }, [section]);
   const patientById = useCallback(
     (id, appointmentData) => {
-      const localPatient = patients.find((item) => item.id === id || item.patientId === id)
-      if (localPatient) return localPatient
-      const appointment = appointments.find((item) => item.patientId === id) || appointmentData
-      if (!appointment) return null
+      const localPatient = patients.find((item) => item.id === id || item.patientId === id);
+      if (localPatient) return localPatient;
+      const appointment = appointments.find((item) => item.patientId === id) || appointmentData;
+      if (!appointment) return null;
       return {
         id: appointment.patientMrn || appointment.patientId,
         name: appointment.patientName || 'Assigned patient',
@@ -674,27 +712,27 @@ export default function DoctorPortal() {
         gender: appointment.patientGender || '—',
         department: appointment.department || '—',
         phone: appointment.patientPhone || '',
-      }
+      };
     },
-    [appointments, patients],
-  )
+    [appointments, patients]
+  );
   useEffect(() => {
-    if (section !== 'Consultations' || !appointmentIdFromUrl) return
-    sessionStorage.setItem(ACTIVE_CONSULTATION_KEY, appointmentIdFromUrl)
-    const appointment = appointments.find((item) => item.appointmentId === appointmentIdFromUrl)
+    if (section !== 'Consultations' || !appointmentIdFromUrl) return;
+    sessionStorage.setItem(ACTIVE_CONSULTATION_KEY, appointmentIdFromUrl);
+    const appointment = appointments.find((item) => item.appointmentId === appointmentIdFromUrl);
     if (appointment) {
-      if (consultationAppointment?.id === appointmentIdFromUrl && consultationPatient) return
+      if (consultationAppointment?.id === appointmentIdFromUrl && consultationPatient) return;
       if (['Completed', 'Cancelled'].includes(appointment.status)) {
-        sessionStorage.removeItem(ACTIVE_CONSULTATION_KEY)
+        sessionStorage.removeItem(ACTIVE_CONSULTATION_KEY);
       }
-      setConsultationPatient(patientById(appointment.patientId, appointment))
-      setConsultationType(appointment.type)
-      setConsultationAppointment(appointment)
-      return
+      setConsultationPatient(patientById(appointment.patientId, appointment));
+      setConsultationType(appointment.type);
+      setConsultationAppointment(appointment);
+      return;
     }
-    if (consultationAppointment?.id === appointmentIdFromUrl) return
-    setConsultationPatient(null)
-    setConsultationAppointment({ id: appointmentIdFromUrl })
+    if (consultationAppointment?.id === appointmentIdFromUrl) return;
+    setConsultationPatient(null);
+    setConsultationAppointment({ id: appointmentIdFromUrl });
   }, [
     appointmentIdFromUrl,
     appointments,
@@ -702,16 +740,16 @@ export default function DoctorPortal() {
     consultationPatient,
     patientById,
     section,
-  ])
+  ]);
   const filteredPatients = useMemo(
     () =>
       patients.filter((item) =>
         `${item.name} ${item.phone} ${item.id} ${item.department}`
           .toLowerCase()
-          .includes(search.toLowerCase()),
+          .includes(search.toLowerCase())
       ),
-    [patients, search],
-  )
+    [patients, search]
+  );
   const filteredAppointments = useMemo(
     () =>
       appointments.filter(
@@ -722,31 +760,31 @@ export default function DoctorPortal() {
             (filter === 'Consultation' && item.type.includes('Consultation'))) &&
           `${patientById(item.patientId, item)?.name || item.patientName || ''} ${item.reason}`
             .toLowerCase()
-            .includes(search.toLowerCase()),
+            .includes(search.toLowerCase())
       ),
-    [appointments, filter, patientById, search],
-  )
+    [appointments, filter, patientById, search]
+  );
   const filteredDirectoryPatients = filteredPatients.filter(
     (item) =>
       filter === 'All' ||
       filter === 'All Patients' ||
       (filter === 'Follow-up Due' && item.status === 'Review due') ||
-      (filter === 'New Patients' && item.lastVisit.includes('Apr')),
-  )
+      (filter === 'New Patients' && item.lastVisit.includes('Apr'))
+  );
   const appointmentPagination = hasDoctorAuth
     ? serverPagination(appointmentPageData, appointmentPage)
-    : paginateItems(filteredAppointments, appointmentPage)
+    : paginateItems(filteredAppointments, appointmentPage);
   const patientPagination = hasDoctorAuth
     ? serverPagination(patientPageData, patientPage)
-    : paginateItems(filteredDirectoryPatients, patientPage)
+    : paginateItems(filteredDirectoryPatients, patientPage);
   const reportPagination = hasDoctorAuth
     ? serverPagination(diagnosticPageData, reportPage)
-    : paginateItems([], reportPage)
+    : paginateItems([], reportPage);
   const filteredTemplates = useMemo(() => {
-    const query = debouncedTemplateSearch.toLowerCase()
+    const query = debouncedTemplateSearch.toLowerCase();
     return templates
       .filter((item) => {
-        if (favoriteTemplatesOnly && !item.favorite) return false
+        if (favoriteTemplatesOnly && !item.favorite) return false;
         const searchableText = [
           item.templateName,
           item.name,
@@ -756,153 +794,168 @@ export default function DoctorPortal() {
           item.instructions,
           item.description,
           ...(item.medicines || []).map((medicine) => medicine.medicineName),
-        ].filter(Boolean).join(' ').toLowerCase()
-        return searchableText.includes(query)
+        ]
+          .filter(Boolean)
+          .join(' ')
+          .toLowerCase();
+        return searchableText.includes(query);
       })
-      .sort((first, second) => Number(Boolean(second.favorite)) - Number(Boolean(first.favorite)))
-  }, [debouncedTemplateSearch, favoriteTemplatesOnly, templates])
-  const templateTotalPages = Math.max(1, Math.ceil(filteredTemplates.length / templatePageSize))
-  const currentTemplatePage = Math.min(templatePage, templateTotalPages)
+      .sort((first, second) => Number(Boolean(second.favorite)) - Number(Boolean(first.favorite)));
+  }, [debouncedTemplateSearch, favoriteTemplatesOnly, templates]);
+  const templateTotalPages = Math.max(1, Math.ceil(filteredTemplates.length / templatePageSize));
+  const currentTemplatePage = Math.min(templatePage, templateTotalPages);
   const paginatedTemplates = filteredTemplates.slice(
     (currentTemplatePage - 1) * templatePageSize,
-    currentTemplatePage * templatePageSize,
-  )
+    currentTemplatePage * templatePageSize
+  );
   const templateRangeStart = filteredTemplates.length
     ? (currentTemplatePage - 1) * templatePageSize + 1
-    : 0
-  const templateRangeEnd = Math.min(currentTemplatePage * templatePageSize, filteredTemplates.length)
+    : 0;
+  const templateRangeEnd = Math.min(
+    currentTemplatePage * templatePageSize,
+    filteredTemplates.length
+  );
   const resetListPages = () => {
-    setAppointmentPage(1)
-    setPatientPage(1)
-    setReportPage(1)
-  }
+    setAppointmentPage(1);
+    setPatientPage(1);
+    setReportPage(1);
+  };
   const handleListSearchChange = (value) => {
-    setSearch(value)
-    resetListPages()
-  }
+    setSearch(value);
+    resetListPages();
+  };
   const handleListFilterChange = (value) => {
-    setFilter(value)
-    resetListPages()
-  }
+    setFilter(value);
+    resetListPages();
+  };
   const navigate = (next, appointmentId = null) => {
-    const activeId = consultationAppointment?.id || appointmentIdFromUrl
+    const activeId = consultationAppointment?.id || appointmentIdFromUrl;
     if (section === 'Consultations' && next !== 'Consultations' && activeId) {
-      sessionStorage.setItem(ACTIVE_CONSULTATION_KEY, activeId)
+      sessionStorage.setItem(ACTIVE_CONSULTATION_KEY, activeId);
     }
     if (next === 'Consultations' && appointmentId) {
-      sessionStorage.setItem(ACTIVE_CONSULTATION_KEY, appointmentId)
+      sessionStorage.setItem(ACTIVE_CONSULTATION_KEY, appointmentId);
     }
-    const params = new URLSearchParams()
-    if (next === 'Consultations' && appointmentId) params.set('appointmentId', appointmentId)
+    const params = new URLSearchParams();
+    if (next === 'Consultations' && appointmentId) params.set('appointmentId', appointmentId);
     routerNavigate({
       pathname: `/doctor/${doctorSectionPaths[next] || doctorSectionPaths.Dashboard}`,
       search: params.toString() ? `?${params.toString()}` : '',
-    })
-    setSearch('')
-    setFilter('All')
-    resetListPages()
-    setMenuOpen(false)
-    setConsultationPatient(null)
-    setConsultationAppointment(null)
-  }
+    });
+    setSearch('');
+    setFilter('All');
+    resetListPages();
+    setMenuOpen(false);
+    setConsultationPatient(null);
+    setConsultationAppointment(null);
+  };
   const startConsultation = async (patient, type, appointment) => {
     if (!appointment?.appointmentId) {
-      notify('Choose an assigned appointment to start a consultation.')
-      return
+      notify('Choose an assigned appointment to start a consultation.');
+      return;
     }
     if (!getSessionManager('DOCTOR').getAuth()?.accessToken) {
-      notify('Sign in to start this assigned consultation.')
-      return
+      notify('Sign in to start this assigned consultation.');
+      return;
     }
-    setStartingAppointmentId(appointment.appointmentId)
-    const controller = new AbortController()
-    templateActionController.current?.abort()
-    templateActionController.current = controller
+    setStartingAppointmentId(appointment.appointmentId);
+    const controller = new AbortController();
+    templateActionController.current?.abort();
+    templateActionController.current = controller;
     try {
-      const workspace = await startDoctorConsultation(
-        appointment.appointmentId,
-        { signal: controller.signal },
-      )
-      if (workspace?.appointment?.id !== appointment.appointmentId
-          || !workspace.consultation?.id
-          || !['DRAFT', 'IN_PROGRESS'].includes(workspace.consultation.status)) {
-        throw new Error('The selected appointment did not return an editable consultation.')
+      const workspace = await startDoctorConsultation(appointment.appointmentId, {
+        signal: controller.signal,
+      });
+      if (
+        workspace?.appointment?.id !== appointment.appointmentId ||
+        !workspace.consultation?.id ||
+        !['DRAFT', 'IN_PROGRESS'].includes(workspace.consultation.status)
+      ) {
+        throw new Error('The selected appointment did not return an editable consultation.');
       }
-      sessionStorage.setItem(ACTIVE_CONSULTATION_KEY, appointment.appointmentId)
-      setAppointments((current) => current.map((item) =>
-        item.appointmentId === appointment.appointmentId
-          ? { ...item, status: 'In Consultation' }
-          : item
-      ))
-      navigate('Consultations', appointment.appointmentId)
-      setConsultationPatient(patient)
-      setConsultationType(type)
-      setConsultationAppointment(workspace.appointment)
+      sessionStorage.setItem(ACTIVE_CONSULTATION_KEY, appointment.appointmentId);
+      setAppointments((current) =>
+        current.map((item) =>
+          item.appointmentId === appointment.appointmentId
+            ? { ...item, status: 'In Consultation' }
+            : item
+        )
+      );
+      navigate('Consultations', appointment.appointmentId);
+      setConsultationPatient(patient);
+      setConsultationType(type);
+      setConsultationAppointment(workspace.appointment);
     } catch (error) {
       if (!controller.signal.aborted && sectionRef.current === section) {
-        notify(error.message || 'Start consultation failed. Refresh appointments and try again.')
+        notify(error.message || 'Start consultation failed. Refresh appointments and try again.');
       }
     } finally {
-      if (templateActionController.current === controller) templateActionController.current = null
-      setStartingAppointmentId('')
+      if (templateActionController.current === controller) templateActionController.current = null;
+      setStartingAppointmentId('');
     }
-  }
+  };
   const openTemplateEditor = (template) => {
-    setTemplateEditing(template)
-    setTemplateDetails(null)
-    setTemplateOpen(true)
-  }
+    setTemplateEditing(template);
+    setTemplateDetails(null);
+    setTemplateOpen(true);
+  };
   const requestTemplateDelete = (template) => {
-    setTemplateDeleteError('')
-    setTemplateToDelete(template)
-  }
+    setTemplateDeleteError('');
+    setTemplateToDelete(template);
+  };
   const toggleTemplateFavorite = async (template) => {
-    const isFavorite = !template.favorite
-    setTemplates((current) => current.map((item) =>
-      item.id === template.id ? { ...item, favorite: isFavorite } : item
-    ))
-    setFavoriteUpdatingIds((current) => new Set(current).add(template.id))
+    const isFavorite = !template.favorite;
+    setTemplates((current) =>
+      current.map((item) => (item.id === template.id ? { ...item, favorite: isFavorite } : item))
+    );
+    setFavoriteUpdatingIds((current) => new Set(current).add(template.id));
     try {
-      await updateDoctorCareTemplateFavorite(template.id, isFavorite)
+      await updateDoctorCareTemplateFavorite(template.id, isFavorite);
     } catch (error) {
-      setTemplates((current) => current.map((item) =>
-        item.id === template.id ? { ...item, favorite: template.favorite } : item
-      ))
-      notify(error.message || 'Favorite status could not be updated.')
+      setTemplates((current) =>
+        current.map((item) =>
+          item.id === template.id ? { ...item, favorite: template.favorite } : item
+        )
+      );
+      notify(error.message || 'Favorite status could not be updated.');
     } finally {
       setFavoriteUpdatingIds((current) => {
-        const next = new Set(current)
-        next.delete(template.id)
-        return next
-      })
+        const next = new Set(current);
+        next.delete(template.id);
+        return next;
+      });
     }
-  }
+  };
   const confirmDeleteTemplate = async () => {
-    if (!templateToDelete || templateDeleting) return
-    const templateId = templateToDelete.id
-    setTemplateDeleting(true)
-    setTemplateDeleteError('')
+    if (!templateToDelete || templateDeleting) return;
+    const templateId = templateToDelete.id;
+    setTemplateDeleting(true);
+    setTemplateDeleteError('');
     try {
-      await deleteDoctorCareTemplate(templateId)
-      setTemplates((current) => current.filter((template) => template.id !== templateId))
-      setTemplateDetails(null)
-      setTemplateToDelete(null)
-      notify('Care template deleted')
+      await deleteDoctorCareTemplate(templateId);
+      setTemplates((current) => current.filter((template) => template.id !== templateId));
+      setTemplateDetails(null);
+      setTemplateToDelete(null);
+      notify('Care template deleted');
     } catch (error) {
-      setTemplateDeleteError(error.message || 'Care template could not be deleted.')
+      setTemplateDeleteError(error.message || 'Care template could not be deleted.');
     } finally {
-      setTemplateDeleting(false)
+      setTemplateDeleting(false);
     }
-  }
-  const pageIcon = navigation.find((item) => item.name === section)?.icon ?? LayoutDashboard
-  const PageIcon = pageIcon
+  };
+  const pageIcon = navigation.find((item) => item.name === section)?.icon ?? LayoutDashboard;
+  const PageIcon = pageIcon;
   if (section === 'Consultations')
     return (
       <div className="doctor-portal">
         <aside className={`portal-sidebar ${menuOpen ? 'open' : ''}`}>
           <button className="portal-brand" onClick={() => navigate('Dashboard')}>
-            <span className="portal-brand-mark"><HeartPulse size={20} /></span>
-            <span>careflow<small>CLINICAL SUITE</small></span>
+            <span className="portal-brand-mark">
+              <HeartPulse size={20} />
+            </span>
+            <span>
+              careflow<small>CLINICAL SUITE</small>
+            </span>
           </button>
           <p className="portal-nav-label">WORKSPACE</p>
           <nav aria-label="Doctor portal navigation">
@@ -915,7 +968,9 @@ export default function DoctorPortal() {
               >
                 <Icon size={18} />
                 <span>{name}</span>
-                {name === 'Appointments' && <span className="portal-nav-count">{appointments.length}</span>}
+                {name === 'Appointments' && (
+                  <span className="portal-nav-count">{appointments.length}</span>
+                )}
               </button>
             ))}
           </nav>
@@ -925,7 +980,11 @@ export default function DoctorPortal() {
           </div>
         </aside>
         {menuOpen && (
-          <button className="portal-scrim" aria-label="Close navigation" onClick={() => setMenuOpen(false)} />
+          <button
+            className="portal-scrim"
+            aria-label="Close navigation"
+            onClick={() => setMenuOpen(false)}
+          />
         )}
         <main className="portal-main">
           <header className="portal-topbar">
@@ -937,10 +996,16 @@ export default function DoctorPortal() {
             >
               <Menu size={19} />
             </button>
-            <div className="portal-breadcrumb">Workspace <span>/</span> <b>Consultations</b></div>
+            <div className="portal-breadcrumb">
+              Workspace <span>/</span> <b>Consultations</b>
+            </div>
             <div className="portal-topbar-tools">
-              <span className="portal-open-status"><i /> Clinic open</span>
-              <button className="portal-icon-button" aria-label="Notifications"><Bell size={18} /></button>
+              <span className="portal-open-status">
+                <i /> Clinic open
+              </span>
+              <button className="portal-icon-button" aria-label="Notifications">
+                <Bell size={18} />
+              </button>
               <span className="portal-top-date">Tue, 20 Oct 2026</span>
             </div>
           </header>
@@ -955,21 +1020,23 @@ export default function DoctorPortal() {
             appointment={consultationAppointment}
             careTemplates={templates}
             onCompleted={(workspace) => {
-              sessionStorage.removeItem(ACTIVE_CONSULTATION_KEY)
-              clearConsultationDraft(workspace.appointment.id)
-              setConsultationAppointment(workspace.appointment)
-              setAppointments((current) => current.map((item) =>
-                item.id === workspace.appointment.id ? { ...item, status: 'Completed' } : item
-              ))
-              navigate('Appointments')
-              notify('Consultation completed and saved.')
-              sessionStorage.removeItem(ACTIVE_CONSULTATION_KEY)
+              sessionStorage.removeItem(ACTIVE_CONSULTATION_KEY);
+              clearConsultationDraft(workspace.appointment.id);
+              setConsultationAppointment(workspace.appointment);
+              setAppointments((current) =>
+                current.map((item) =>
+                  item.id === workspace.appointment.id ? { ...item, status: 'Completed' } : item
+                )
+              );
+              navigate('Appointments');
+              notify('Consultation completed and saved.');
+              sessionStorage.removeItem(ACTIVE_CONSULTATION_KEY);
             }}
             onNavigate={(page) => navigate(page)}
           />
         </main>
       </div>
-    )
+    );
   return (
     <div
       className={`doctor-portal ${section === 'Dashboard' ? 'portal-dashboard-view' : ''} ${section === 'Patient History' ? 'portal-history-view' : ''}`}
@@ -994,7 +1061,9 @@ export default function DoctorPortal() {
             >
               <Icon size={18} />
               <span>{name}</span>
-              {name === 'Appointments' && <span className="portal-nav-count">{appointments.length}</span>}
+              {name === 'Appointments' && (
+                <span className="portal-nav-count">{appointments.length}</span>
+              )}
             </button>
           ))}
         </nav>
@@ -1040,7 +1109,7 @@ export default function DoctorPortal() {
         <div className="portal-content">
           {section === 'Dashboard' && (
             <>
-              <PageHeading/>
+              <PageHeading />
               <div className="portal-stat-grid">
                 {[
                   {
@@ -1058,15 +1127,17 @@ export default function DoctorPortal() {
                   {
                     label: 'Pending consults',
                     value: appointments.filter((item) =>
-                      ['Waiting', 'In Consultation'].includes(item.status),
+                      ['Waiting', 'In Consultation'].includes(item.status)
                     ).length,
                     icon: ClipboardList,
                     note: 'Ready for review',
                   },
                   {
                     label: 'Completed today',
-                    value: appointments.filter((item) =>
-                      item.status === 'Completed' && isTodayInHospitalTimezone(item.scheduledStartAt),
+                    value: appointments.filter(
+                      (item) =>
+                        item.status === 'Completed' &&
+                        isTodayInHospitalTimezone(item.scheduledStartAt)
                     ).length,
                     icon: Activity,
                     note: 'On track for today',
@@ -1093,10 +1164,18 @@ export default function DoctorPortal() {
                 subtitle="View and manage your assigned patient appointments."
               />
               {appointmentsLoading && <p role="status">Loading assigned appointments…</p>}
-              {appointmentsError && <p className="portal-error" role="alert">{appointmentsError}</p>}
+              {appointmentsError && (
+                <p className="portal-error" role="alert">
+                  {appointmentsError}
+                </p>
+              )}
               {portalListLoading && <p role="status">Loading appointment page…</p>}
-              {portalListError && <p className="portal-error" role="alert">{portalListError}</p>}
-              
+              {portalListError && (
+                <p className="portal-error" role="alert">
+                  {portalListError}
+                </p>
+              )}
+
               <Panel kicker="TODAY · 27 SEP" title="Appointment list">
                 <div className="portal-toolbar">
                   <div className="portal-filter-pills">
@@ -1153,7 +1232,11 @@ export default function DoctorPortal() {
               </div>
               <Panel kicker="ASSIGNED PANEL" title="Patient directory">
                 {portalListLoading && <p role="status">Loading patient page…</p>}
-                {portalListError && <p className="portal-error" role="alert">{portalListError}</p>}
+                {portalListError && (
+                  <p className="portal-error" role="alert">
+                    {portalListError}
+                  </p>
+                )}
                 <div className="portal-toolbar">
                   <div className="portal-filter-pills">
                     {['All Patients', 'Follow-up Due', 'New Patients'].map((item) => (
@@ -1172,10 +1255,7 @@ export default function DoctorPortal() {
                     placeholder="Name, mobile, ID or UHID"
                   />
                 </div>
-                <PatientTable
-                  patients={patientPagination.items}
-                  onSelect={setSelectedPatient}
-                />
+                <PatientTable patients={patientPagination.items} onSelect={setSelectedPatient} />
                 <ListPagination
                   pagination={patientPagination}
                   itemLabel="patients"
@@ -1185,8 +1265,8 @@ export default function DoctorPortal() {
               </Panel>
             </>
           )}
-          {section === 'Patient History' && (
-            patients[0] ? (
+          {section === 'Patient History' &&
+            (patients[0] ? (
               <PatientProfile
                 patient={patients[0]}
                 onStartConsultation={() => navigate('Consultations')}
@@ -1199,8 +1279,7 @@ export default function DoctorPortal() {
                   <p className="portal-empty">No patient history is available yet.</p>
                 )}
               </Panel>
-            )
-          )}
+            ))}
           {section === 'Lab & Radiology' && (
             <>
               <PageHeading
@@ -1229,15 +1308,19 @@ export default function DoctorPortal() {
                         className={diagnosticFilter === item ? 'selected' : ''}
                         aria-pressed={diagnosticFilter === item}
                         onClick={() => {
-                          setDiagnosticFilter(item)
-                          setReportPage(1)
+                          setDiagnosticFilter(item);
+                          setReportPage(1);
                         }}
                       >
                         {item}
                       </button>
                     ))}
                   </div>
-                  <div className="portal-filter-pills" role="group" aria-label="Diagnostic report scope">
+                  <div
+                    className="portal-filter-pills"
+                    role="group"
+                    aria-label="Diagnostic report scope"
+                  >
                     {[
                       ['MY_PATIENTS', 'My Patients'],
                       ['ALL_BRANCH', 'All Branch'],
@@ -1248,8 +1331,8 @@ export default function DoctorPortal() {
                         className={diagnosticScope === value ? 'selected' : ''}
                         aria-pressed={diagnosticScope === value}
                         onClick={() => {
-                          setDiagnosticScope(value)
-                          setReportPage(1)
+                          setDiagnosticScope(value);
+                          setReportPage(1);
                         }}
                       >
                         {label}
@@ -1280,19 +1363,24 @@ export default function DoctorPortal() {
                       </tr>
                     </thead>
                     <tbody aria-busy={portalListLoading}>
-                      {portalListLoading && (
+                      {portalListLoading &&
                         Array.from({ length: 5 }, (_, index) => (
-                          <tr className="portal-diagnostic-skeleton" key={`skeleton-${index}`} aria-hidden="true">
+                          <tr
+                            className="portal-diagnostic-skeleton"
+                            key={`skeleton-${index}`}
+                            aria-hidden="true"
+                          >
                             {Array.from({ length: 6 }, (_, cell) => (
                               <td key={`skeleton-${index}-${cell}`}>
                                 <span />
                               </td>
                             ))}
                           </tr>
-                        ))
-                      )}
-                      {!portalListLoading && !portalListError && diagnosticPageData
-                        && reportPagination.items.map((item) => (
+                        ))}
+                      {!portalListLoading &&
+                        !portalListError &&
+                        diagnosticPageData &&
+                        reportPagination.items.map((item) => (
                           <tr key={item.patientId || item.id}>
                             <td>
                               <div className="portal-diagnostic-patient">
@@ -1308,18 +1396,24 @@ export default function DoctorPortal() {
                                 <b>{item.latestTest}</b>
                                 <small>
                                   {item.recordCount} {item.recordCount === 1 ? 'record' : 'records'}
-                                  {' · '}{item.reportCount} finalized
-                                  {' '}{item.reportCount === 1 ? 'report' : 'reports'}
+                                  {' · '}
+                                  {item.reportCount} finalized{' '}
+                                  {item.reportCount === 1 ? 'report' : 'reports'}
                                 </small>
                                 {item.crossDoctor && (
                                   <small className="portal-ordered-by">
-                                    Ordered by {item.orderingDoctorName || 'Unknown/external referral'}
+                                    Ordered by{' '}
+                                    {item.orderingDoctorName || 'Unknown/external referral'}
                                   </small>
                                 )}
                               </div>
                             </td>
-                            <td><span className="portal-department-pill">{item.department}</span></td>
-                            <td><Status>{item.status}</Status></td>
+                            <td>
+                              <span className="portal-department-pill">{item.department}</span>
+                            </td>
+                            <td>
+                              <Status>{item.status}</Status>
+                            </td>
                             <td>
                               <button
                                 className="portal-row-button"
@@ -1331,8 +1425,10 @@ export default function DoctorPortal() {
                             </td>
                           </tr>
                         ))}
-                      {!portalListLoading && !portalListError && diagnosticPageData
-                        && reportPagination.items.length === 0 && (
+                      {!portalListLoading &&
+                        !portalListError &&
+                        diagnosticPageData &&
+                        reportPagination.items.length === 0 && (
                           <tr>
                             <td colSpan={6}>
                               <div className="portal-empty">
@@ -1362,8 +1458,8 @@ export default function DoctorPortal() {
                   <button
                     className="portal-primary-button"
                     onClick={() => {
-                      setTemplateEditing(null)
-                      setTemplateOpen(true)
+                      setTemplateEditing(null);
+                      setTemplateOpen(true);
                     }}
                   >
                     <Plus size={16} /> Create template
@@ -1379,8 +1475,8 @@ export default function DoctorPortal() {
                   placeholder="Search name, category, instructions, or medicine"
                   value={templateSearch}
                   onChange={(event) => {
-                    setTemplateSearch(event.target.value)
-                    setTemplatePage(1)
+                    setTemplateSearch(event.target.value);
+                    setTemplatePage(1);
                   }}
                   InputProps={{
                     startAdornment: (
@@ -1394,8 +1490,8 @@ export default function DoctorPortal() {
                           aria-label="Clear template search"
                           size="small"
                           onClick={() => {
-                            setTemplateSearch('')
-                            setTemplatePage(1)
+                            setTemplateSearch('');
+                            setTemplatePage(1);
                           }}
                         >
                           <X size={16} aria-hidden="true" />
@@ -1408,8 +1504,8 @@ export default function DoctorPortal() {
                   className="portal-secondary-button portal-template-favorites-filter"
                   aria-pressed={favoriteTemplatesOnly}
                   onClick={() => {
-                    setFavoriteTemplatesOnly((current) => !current)
-                    setTemplatePage(1)
+                    setFavoriteTemplatesOnly((current) => !current);
+                    setTemplatePage(1);
                   }}
                 >
                   <Star size={15} fill={favoriteTemplatesOnly ? 'currentColor' : 'none'} />
@@ -1467,8 +1563,8 @@ export default function DoctorPortal() {
               {filteredTemplates.length > 0 && (
                 <div className="portal-template-footer">
                   <span className="portal-template-count" aria-live="polite">
-                    Showing {templateRangeStart}–{templateRangeEnd} of {filteredTemplates.length}
-                    {' '}templates · Page {currentTemplatePage} of {templateTotalPages}
+                    Showing {templateRangeStart}–{templateRangeEnd} of {filteredTemplates.length}{' '}
+                    templates · Page {currentTemplatePage} of {templateTotalPages}
                   </span>
                   <label className="portal-template-page-size">
                     <span>Per page</span>
@@ -1478,12 +1574,14 @@ export default function DoctorPortal() {
                       size="small"
                       value={templatePageSize}
                       onChange={(event) => {
-                        setTemplatePageSize(Number(event.target.value))
-                        setTemplatePage(1)
+                        setTemplatePageSize(Number(event.target.value));
+                        setTemplatePage(1);
                       }}
                     >
                       {[9, 12, 18, 24].map((size) => (
-                        <MenuItem key={size} value={size}>{size}</MenuItem>
+                        <MenuItem key={size} value={size}>
+                          {size}
+                        </MenuItem>
                       ))}
                     </Select>
                   </label>
@@ -1503,8 +1601,8 @@ export default function DoctorPortal() {
                     <button
                       className="portal-secondary-button"
                       onClick={() => {
-                        setTemplateSearch('')
-                        setTemplatePage(1)
+                        setTemplateSearch('');
+                        setTemplatePage(1);
                       }}
                     >
                       Clear search
@@ -1513,8 +1611,8 @@ export default function DoctorPortal() {
                     <button
                       className="portal-secondary-button"
                       onClick={() => {
-                        setFavoriteTemplatesOnly(false)
-                        setTemplatePage(1)
+                        setFavoriteTemplatesOnly(false);
+                        setTemplatePage(1);
                       }}
                     >
                       Show all templates
@@ -1546,7 +1644,7 @@ export default function DoctorPortal() {
           className="portal-overlay"
           role="presentation"
           onMouseDown={(event) => {
-            if (event.target === event.currentTarget) setReport(null)
+            if (event.target === event.currentTarget) setReport(null);
           }}
         >
           <section
@@ -1559,7 +1657,8 @@ export default function DoctorPortal() {
               <div>
                 <p className="portal-kicker">
                   {report.department} · {report.recordCount ?? 0} RECORDS
-                  {' · '}{report.reportCount ?? 0} FINALIZED REPORTS
+                  {' · '}
+                  {report.reportCount ?? 0} FINALIZED REPORTS
                 </p>
                 <h2 id="report-title">{report.name}</h2>
               </div>
@@ -1620,11 +1719,7 @@ export default function DoctorPortal() {
                 <span>Generated from the Careflow clinical record</span>
               </footer>
             </article>
-            <button
-              className="portal-primary-button"
-              type="button"
-              onClick={() => setReport(null)}
-            >
+            <button className="portal-primary-button" type="button" onClick={() => setReport(null)}>
               Done
             </button>
           </section>
@@ -1634,11 +1729,11 @@ export default function DoctorPortal() {
         <TemplateDialog
           initialTemplate={templateEditing}
           onClose={() => {
-            setTemplateOpen(false)
-            setTemplateEditing(null)
+            setTemplateOpen(false);
+            setTemplateEditing(null);
           }}
           onSave={async (item) => {
-            const isAuthenticated = Boolean(getSessionManager('DOCTOR').getAuth()?.accessToken)
+            const isAuthenticated = Boolean(getSessionManager('DOCTOR').getAuth()?.accessToken);
             const saved = isAuthenticated
               ? templateEditing
                 ? await updateDoctorCareTemplate(templateEditing.id, item)
@@ -1649,31 +1744,34 @@ export default function DoctorPortal() {
                   id: templateEditing?.id || `TPL-${templates.length + 1}`,
                   name: item.templateName,
                   categoryCode: item.category,
-                  category: item.category === 'OTHER'
-                    ? item.customCategoryName
-                    : ({
-                        GENERAL_OPD: 'General OPD',
-                        GENERAL_MEDICINE: 'General Medicine',
-                        CHRONIC_CARE: 'Chronic Care',
-                        PEDIATRICS: 'Pediatrics',
-                        ENT: 'ENT',
-                        DERMATOLOGY: 'Dermatology',
-                        OPHTHALMOLOGY: 'Ophthalmology',
-                        ORTHOPEDICS: 'Orthopedics',
-                        OBSTETRICS_GYNECOLOGY: 'Obstetrics & Gynecology',
-                        CARDIOLOGY: 'Cardiology',
-                        PULMONOLOGY: 'Pulmonology',
-                        POST_OP_DISCHARGE: 'Post-Op / Discharge',
-                        PREVENTIVE_HEALTH: 'Preventive Health',
-                      })[item.category],
+                  category:
+                    item.category === 'OTHER'
+                      ? item.customCategoryName
+                      : {
+                          GENERAL_OPD: 'General OPD',
+                          GENERAL_MEDICINE: 'General Medicine',
+                          CHRONIC_CARE: 'Chronic Care',
+                          PEDIATRICS: 'Pediatrics',
+                          ENT: 'ENT',
+                          DERMATOLOGY: 'Dermatology',
+                          OPHTHALMOLOGY: 'Ophthalmology',
+                          ORTHOPEDICS: 'Orthopedics',
+                          OBSTETRICS_GYNECOLOGY: 'Obstetrics & Gynecology',
+                          CARDIOLOGY: 'Cardiology',
+                          PULMONOLOGY: 'Pulmonology',
+                          POST_OP_DISCHARGE: 'Post-Op / Discharge',
+                          PREVENTIVE_HEALTH: 'Preventive Health',
+                        }[item.category],
                   description: item.instructions,
                   favorite: templateEditing?.favorite ?? false,
                   version: templateEditing?.version || 'v1.0',
-                }
-            setTemplates((all) => templateEditing
-              ? all.map((template) => template.id === templateEditing.id ? saved : template)
-              : [...all, saved])
-            notify(templateEditing ? 'Template updated' : 'Template created')
+                };
+            setTemplates((all) =>
+              templateEditing
+                ? all.map((template) => (template.id === templateEditing.id ? saved : template))
+                : [...all, saved]
+            );
+            notify(templateEditing ? 'Template updated' : 'Template created');
           }}
         />
       )}
@@ -1691,9 +1789,9 @@ export default function DoctorPortal() {
           error={templateDeleteError}
           deleting={templateDeleting}
           onCancel={() => {
-            if (templateDeleting) return
-            setTemplateToDelete(null)
-            setTemplateDeleteError('')
+            if (templateDeleting) return;
+            setTemplateToDelete(null);
+            setTemplateDeleteError('');
           }}
           onConfirm={confirmDeleteTemplate}
         />
@@ -1705,7 +1803,7 @@ export default function DoctorPortal() {
         </div>
       )}
     </div>
-  )
+  );
 }
 function AppointmentTable({
   appointments,
@@ -1727,9 +1825,7 @@ function AppointmentTable({
             <th>Mobile</th>
             {!compact && <th>Type</th>}
             <th>Status</th>
-            {onStartConsultation && (
-              <th className="portal-appointment-action">Action</th>
-            )}
+            {onStartConsultation && <th className="portal-appointment-action">Action</th>}
           </tr>
         </thead>
         <tbody>
@@ -1741,7 +1837,7 @@ function AppointmentTable({
               gender: item.patientGender || '—',
               department: item.department || '—',
               phone: '',
-            }
+            };
             return (
               <tr key={item.id}>
                 <td>{item.time}</td>
@@ -1749,10 +1845,14 @@ function AppointmentTable({
                 <td>
                   <button className="portal-patient-link" onClick={() => onSelect(current)}>
                     <b>{current.name}</b>
-                    <small>{current.age} years · {current.gender}</small>
+                    <small>
+                      {current.age} years · {current.gender}
+                    </small>
                   </button>
                 </td>
-                <td>{current.displayId || current.id || item.patientMrn || item.patientId || '—'}</td>
+                <td>
+                  {current.displayId || current.id || item.patientMrn || item.patientId || '—'}
+                </td>
                 <td>{current.phone || item.patientPhone || '—'}</td>
                 {!compact && (
                   <td>
@@ -1768,22 +1868,24 @@ function AppointmentTable({
                 </td>
                 {onStartConsultation && (
                   <td className="portal-appointment-action">
-                    {!['Completed', 'Cancelled'].includes(item.status)
-                      && !['COMPLETED', 'CANCELLED', 'NO_SHOW'].includes(item.rawStatus) && (
-                      <button
-                        className="portal-row-button"
-                        onClick={() => onStartConsultation(current, item.type, item)}
-                        disabled={startingAppointmentId === item.appointmentId}
-                        aria-label={`Start consultation for ${current.name}`}
-                      >
-                        <Stethoscope size={14} />
-                        {startingAppointmentId === item.appointmentId ? 'Starting…' : 'Start consultation'}
-                      </button>
-                    )}
+                    {!['Completed', 'Cancelled'].includes(item.status) &&
+                      !['COMPLETED', 'CANCELLED', 'NO_SHOW'].includes(item.rawStatus) && (
+                        <button
+                          className="portal-row-button"
+                          onClick={() => onStartConsultation(current, item.type, item)}
+                          disabled={startingAppointmentId === item.appointmentId}
+                          aria-label={`Start consultation for ${current.name}`}
+                        >
+                          <Stethoscope size={14} />
+                          {startingAppointmentId === item.appointmentId
+                            ? 'Starting…'
+                            : 'Start consultation'}
+                        </button>
+                      )}
                   </td>
                 )}
               </tr>
-            )
+            );
           })}
         </tbody>
       </table>
@@ -1791,12 +1893,12 @@ function AppointmentTable({
         <div className="portal-empty">No appointments match your search.</div>
       )}
     </div>
-  )
+  );
 }
 function paginateItems(items, requestedPage, pageSize = 7) {
-  const pageCount = Math.max(1, Math.ceil(items.length / pageSize))
-  const page = Math.min(requestedPage, pageCount)
-  const firstItemIndex = (page - 1) * pageSize
+  const pageCount = Math.max(1, Math.ceil(items.length / pageSize));
+  const page = Math.min(requestedPage, pageCount);
+  const firstItemIndex = (page - 1) * pageSize;
   return {
     items: items.slice(firstItemIndex, firstItemIndex + pageSize),
     page,
@@ -1804,7 +1906,7 @@ function paginateItems(items, requestedPage, pageSize = 7) {
     rangeStart: items.length ? firstItemIndex + 1 : 0,
     rangeEnd: Math.min(firstItemIndex + pageSize, items.length),
     total: items.length,
-  }
+  };
 }
 function serverPagination(data, requestedPage) {
   if (!data) {
@@ -1815,12 +1917,12 @@ function serverPagination(data, requestedPage) {
       rangeStart: 0,
       rangeEnd: 0,
       total: 0,
-    }
+    };
   }
-  const total = data.totalElements ?? data.content.length
-  const pageCount = Math.max(1, data.totalPages ?? 0)
-  const page = Math.min(requestedPage, pageCount)
-  const firstItemIndex = total ? (data.page ?? page - 1) * data.size : 0
+  const total = data.totalElements ?? data.content.length;
+  const pageCount = Math.max(1, data.totalPages ?? 0);
+  const page = Math.min(requestedPage, pageCount);
+  const firstItemIndex = total ? (data.page ?? page - 1) * data.size : 0;
   return {
     items: data.content,
     page,
@@ -1828,15 +1930,15 @@ function serverPagination(data, requestedPage) {
     rangeStart: total ? firstItemIndex + 1 : 0,
     rangeEnd: Math.min(firstItemIndex + data.content.length, total),
     total,
-  }
+  };
 }
 function ListPagination({ pagination, itemLabel, ariaLabel, onChange }) {
-  if (!pagination.total) return null
+  if (!pagination.total) return null;
   return (
     <div className="portal-list-pagination">
       <span aria-live="polite">
-        Showing {pagination.rangeStart}–{pagination.rangeEnd} of {pagination.total} {itemLabel}
-        {' '}· Page {pagination.page} of {pagination.pageCount}
+        Showing {pagination.rangeStart}–{pagination.rangeEnd} of {pagination.total} {itemLabel} ·
+        Page {pagination.page} of {pagination.pageCount}
       </span>
       <Pagination
         aria-label={ariaLabel}
@@ -1846,14 +1948,14 @@ function ListPagination({ pagination, itemLabel, ariaLabel, onChange }) {
         size="small"
       />
     </div>
-  )
+  );
 }
 function formatConsultationFee(amount, currencyCode = 'INR') {
-  if (amount == null) return '—'
+  if (amount == null) return '—';
   return new Intl.NumberFormat('en-IN', {
     style: 'currency',
     currency: currencyCode,
-  }).format(Number(amount))
+  }).format(Number(amount));
 }
 function PatientTable({ patients, onSelect }) {
   return (
@@ -1901,22 +2003,24 @@ function PatientTable({ patients, onSelect }) {
       </table>
       {patients.length === 0 && <div className="portal-empty">No patients match your search.</div>}
     </div>
-  )
+  );
 }
 function TemplateDetailsDialog({ template, onClose, onDelete, onEdit }) {
-  const durationUnitLabels = { DAYS: 'Days', WEEKS: 'Weeks', MONTHS: 'Months' }
-  const medicines = [...(template.medicines || [])]
-    .sort((left, right) => (left.sortOrder ?? 0) - (right.sortOrder ?? 0))
-  const category = template.categoryCode === 'OTHER'
-    ? template.customCategoryName || template.category
-    : template.category
+  const durationUnitLabels = { DAYS: 'Days', WEEKS: 'Weeks', MONTHS: 'Months' };
+  const medicines = [...(template.medicines || [])].sort(
+    (left, right) => (left.sortOrder ?? 0) - (right.sortOrder ?? 0)
+  );
+  const category =
+    template.categoryCode === 'OTHER'
+      ? template.customCategoryName || template.category
+      : template.category;
 
   return (
     <div
       className="portal-overlay"
       role="presentation"
       onMouseDown={(event) => {
-        if (event.target === event.currentTarget) onClose()
+        if (event.target === event.currentTarget) onClose();
       }}
     >
       <section
@@ -1948,28 +2052,50 @@ function TemplateDetailsDialog({ template, onClose, onDelete, onEdit }) {
           <p>{template.instructions || template.description || 'No instructions provided.'}</p>
         </section>
         <section className="portal-template-details-section" aria-label="Template medicines">
-          <h3>Medicines <span>{medicines.length}</span></h3>
+          <h3>
+            Medicines <span>{medicines.length}</span>
+          </h3>
           {medicines.length ? (
             <div className="portal-template-details-medicines">
               {medicines.map((medicine, index) => (
-                <article className="portal-template-details-medicine" key={medicine.id || `${medicine.medicineName}-${index}`}>
+                <article
+                  className="portal-template-details-medicine"
+                  key={medicine.id || `${medicine.medicineName}-${index}`}
+                >
                   <strong>{medicine.medicineName}</strong>
                   <dl>
-                    <div><dt>Dose</dt><dd>{medicine.dose || '—'}</dd></div>
-                    <div><dt>Frequency</dt><dd>{medicine.frequency || '—'}</dd></div>
+                    <div>
+                      <dt>Dose</dt>
+                      <dd>{medicine.dose || '—'}</dd>
+                    </div>
+                    <div>
+                      <dt>Frequency</dt>
+                      <dd>{medicine.frequency || '—'}</dd>
+                    </div>
                     <div>
                       <dt>Duration</dt>
-                      <dd>{medicine.durationValue
-                        ? `${medicine.durationValue} ${durationUnitLabels[medicine.durationUnit] || medicine.durationUnit}`
-                        : '—'}</dd>
+                      <dd>
+                        {medicine.durationValue
+                          ? `${medicine.durationValue} ${durationUnitLabels[medicine.durationUnit] || medicine.durationUnit}`
+                          : '—'}
+                      </dd>
                     </div>
-                    <div><dt>Food timing</dt><dd>{medicine.foodTiming || '—'}</dd></div>
+                    <div>
+                      <dt>Qty</dt>
+                      <dd>{medicine.quantity || '—'}</dd>
+                    </div>
+                    <div>
+                      <dt>Food timing</dt>
+                      <dd>{medicine.foodTiming || '—'}</dd>
+                    </div>
                   </dl>
                 </article>
               ))}
             </div>
           ) : (
-            <p className="portal-template-details-empty">No medicines are attached to this template.</p>
+            <p className="portal-template-details-empty">
+              No medicines are attached to this template.
+            </p>
           )}
         </section>
         <footer className="portal-template-details-actions">
@@ -1986,7 +2112,7 @@ function TemplateDetailsDialog({ template, onClose, onDelete, onEdit }) {
         </footer>
       </section>
     </div>
-  )
+  );
 }
 
 function TemplateDeleteDialog({ template, error, deleting, onCancel, onConfirm }) {
@@ -1995,7 +2121,7 @@ function TemplateDeleteDialog({ template, error, deleting, onCancel, onConfirm }
       className="portal-overlay"
       role="presentation"
       onMouseDown={(event) => {
-        if (event.target === event.currentTarget && !deleting) onCancel()
+        if (event.target === event.currentTarget && !deleting) onCancel();
       }}
     >
       <section
@@ -2014,7 +2140,11 @@ function TemplateDeleteDialog({ template, error, deleting, onCancel, onConfirm }
         <p className="portal-template-delete-message" id="template-delete-message">
           Delete &quot;{template.name}&quot;? This cannot be undone.
         </p>
-        {error && <p className="portal-template-error" role="alert">{error}</p>}
+        {error && (
+          <p className="portal-template-error" role="alert">
+            {error}
+          </p>
+        )}
         <footer className="portal-template-delete-actions">
           <button
             className="portal-secondary-button"
@@ -2035,20 +2165,25 @@ function TemplateDeleteDialog({ template, error, deleting, onCancel, onConfirm }
         </footer>
       </section>
     </div>
-  )
+  );
 }
 
 function TemplateDialog({ initialTemplate = null, onClose, onSave }) {
-  const [templateName, setTemplateName] = useState(initialTemplate?.name || '')
-  const [category, setCategory] = useState(initialTemplate?.categoryCode || 'GENERAL_OPD')
-  const [customCategoryName, setCustomCategoryName] = useState(initialTemplate?.customCategoryName || '')
+  const [templateName, setTemplateName] = useState(initialTemplate?.name || '');
+  const [category, setCategory] = useState(initialTemplate?.categoryCode || 'GENERAL_OPD');
+  const [customCategoryName, setCustomCategoryName] = useState(
+    initialTemplate?.customCategoryName || ''
+  );
   const [instructions, setInstructions] = useState(
-    initialTemplate?.instructions || initialTemplate?.description || '',
-  )
-  const [medicines, setMedicines] = useState(() => (initialTemplate?.medicines || []).map((medicine) => ({
-    ...medicine,
-    durationValue: medicine.durationValue == null ? '' : String(medicine.durationValue),
-  })))
+    initialTemplate?.instructions || initialTemplate?.description || ''
+  );
+  const [medicines, setMedicines] = useState(() =>
+    (initialTemplate?.medicines || []).map((medicine) => ({
+      ...medicine,
+      durationValue: medicine.durationValue == null ? '' : String(medicine.durationValue),
+      quantity: medicine.quantity == null ? '' : String(medicine.quantity),
+    }))
+  );
   const [medicineDraft, setMedicineDraft] = useState({
     medicineName: '',
     dose: '',
@@ -2056,24 +2191,25 @@ function TemplateDialog({ initialTemplate = null, onClose, onSave }) {
     durationValue: '',
     durationUnit: 'DAYS',
     foodTiming: '',
-  })
-  const [editingMedicineId, setEditingMedicineId] = useState(null)
-  const [medicineFormError, setMedicineFormError] = useState('')
-  const [customCategoryError, setCustomCategoryError] = useState('')
-  const [saveError, setSaveError] = useState('')
-  const [saving, setSaving] = useState(false)
+    quantity: '',
+  });
+  const [editingMedicineId, setEditingMedicineId] = useState(null);
+  const [medicineFormError, setMedicineFormError] = useState('');
+  const [customCategoryError, setCustomCategoryError] = useState('');
+  const [saveError, setSaveError] = useState('');
+  const [saving, setSaving] = useState(false);
   const close = () => {
-    setTemplateName('')
-    setCategory('GENERAL_OPD')
-    setCustomCategoryName('')
-    setInstructions('')
-    setMedicines([])
-    resetMedicineDraft()
-    setMedicineFormError('')
-    setCustomCategoryError('')
-    setSaveError('')
-    onClose()
-  }
+    setTemplateName('');
+    setCategory('GENERAL_OPD');
+    setCustomCategoryName('');
+    setInstructions('');
+    setMedicines([]);
+    resetMedicineDraft();
+    setMedicineFormError('');
+    setCustomCategoryError('');
+    setSaveError('');
+    onClose();
+  };
   const resetMedicineDraft = () => {
     setMedicineDraft({
       medicineName: '',
@@ -2082,25 +2218,30 @@ function TemplateDialog({ initialTemplate = null, onClose, onSave }) {
       durationValue: '',
       durationUnit: 'DAYS',
       foodTiming: '',
-    })
-    setEditingMedicineId(null)
-  }
+      quantity: '',
+    });
+    setEditingMedicineId(null);
+  };
   const updateMedicineDraft = (field, value) => {
-    setMedicineDraft((current) => ({ ...current, [field]: value }))
-    setMedicineFormError('')
-  }
+    setMedicineDraft((current) => ({ ...current, [field]: value }));
+    setMedicineFormError('');
+  };
   const addMedicine = () => {
-    const medicineName = medicineDraft.medicineName.trim()
-    const durationValue = medicineDraft.durationValue === ''
-      ? null
-      : Number(medicineDraft.durationValue)
+    const medicineName = medicineDraft.medicineName.trim();
+    const durationValue =
+      medicineDraft.durationValue === '' ? null : Number(medicineDraft.durationValue);
     if (!medicineName) {
-      setMedicineFormError('Medicine name is required.')
-      return
+      setMedicineFormError('Medicine name is required.');
+      return;
     }
     if (durationValue !== null && (!Number.isInteger(durationValue) || durationValue < 1)) {
-      setMedicineFormError('Duration must be a positive whole number.')
-      return
+      setMedicineFormError('Duration must be a positive whole number.');
+      return;
+    }
+    const quantity = medicineDraft.quantity === '' ? null : Number(medicineDraft.quantity);
+    if (quantity !== null && (!Number.isFinite(quantity) || quantity <= 0)) {
+      setMedicineFormError('Quantity must be a positive number.');
+      return;
     }
     const nextMedicine = {
       ...medicineDraft,
@@ -2110,24 +2251,25 @@ function TemplateDialog({ initialTemplate = null, onClose, onSave }) {
       frequency: medicineDraft.frequency.trim(),
       durationValue: durationValue ?? '',
       durationUnit: durationValue === null ? '' : medicineDraft.durationUnit,
-    }
+      quantity: quantity === null ? '' : String(quantity),
+    };
     const updated = editingMedicineId
-      ? medicines.map((medicine) => medicine.id === editingMedicineId ? nextMedicine : medicine)
-      : [...medicines, nextMedicine]
-    setMedicines(updated.map((medicine, sortOrder) => ({ ...medicine, sortOrder })))
-    resetMedicineDraft()
-    setMedicineFormError('')
-  }
+      ? medicines.map((medicine) => (medicine.id === editingMedicineId ? nextMedicine : medicine))
+      : [...medicines, nextMedicine];
+    setMedicines(updated.map((medicine, sortOrder) => ({ ...medicine, sortOrder })));
+    resetMedicineDraft();
+    setMedicineFormError('');
+  };
   const moveMedicine = (medicineId, offset) => {
     setMedicines((current) => {
-      const index = current.findIndex((medicine) => medicine.id === medicineId)
-      const target = index + offset
-      if (index < 0 || target < 0 || target >= current.length) return current
-      const reordered = [...current]
-      ;[reordered[index], reordered[target]] = [reordered[target], reordered[index]]
-      return reordered.map((medicine, sortOrder) => ({ ...medicine, sortOrder }))
-    })
-  }
+      const index = current.findIndex((medicine) => medicine.id === medicineId);
+      const target = index + offset;
+      if (index < 0 || target < 0 || target >= current.length) return current;
+      const reordered = [...current];
+      [reordered[index], reordered[target]] = [reordered[target], reordered[index]];
+      return reordered.map((medicine, sortOrder) => ({ ...medicine, sortOrder }));
+    });
+  };
   const editMedicine = (medicine) => {
     setMedicineDraft({
       medicineName: medicine.medicineName,
@@ -2136,22 +2278,25 @@ function TemplateDialog({ initialTemplate = null, onClose, onSave }) {
       durationValue: medicine.durationValue === '' ? '' : String(medicine.durationValue),
       durationUnit: medicine.durationUnit || 'DAYS',
       foodTiming: medicine.foodTiming,
-    })
-    setEditingMedicineId(medicine.id)
-    setMedicineFormError('')
-  }
+      quantity: medicine.quantity == null ? '' : String(medicine.quantity),
+    });
+    setEditingMedicineId(medicine.id);
+    setMedicineFormError('');
+  };
   const removeMedicine = (medicineId) => {
-    setMedicines((current) => current
-      .filter((medicine) => medicine.id !== medicineId)
-      .map((medicine, sortOrder) => ({ ...medicine, sortOrder })))
-    if (editingMedicineId === medicineId) resetMedicineDraft()
-  }
+    setMedicines((current) =>
+      current
+        .filter((medicine) => medicine.id !== medicineId)
+        .map((medicine, sortOrder) => ({ ...medicine, sortOrder }))
+    );
+    if (editingMedicineId === medicineId) resetMedicineDraft();
+  };
   return (
     <div
       className="portal-overlay"
       role="presentation"
       onMouseDown={(event) => {
-        if (event.target === event.currentTarget) close()
+        if (event.target === event.currentTarget) close();
       }}
     >
       <form
@@ -2160,15 +2305,15 @@ function TemplateDialog({ initialTemplate = null, onClose, onSave }) {
         aria-modal="true"
         aria-labelledby="template-title"
         onSubmit={async (event) => {
-          event.preventDefault()
-          const trimmedCategoryName = customCategoryName.trim()
+          event.preventDefault();
+          const trimmedCategoryName = customCategoryName.trim();
           if (category === 'OTHER' && !trimmedCategoryName) {
-            setCustomCategoryError('Custom category name is required')
-            return
+            setCustomCategoryError('Custom category name is required');
+            return;
           }
-          setCustomCategoryError('')
-          setSaveError('')
-          setSaving(true)
+          setCustomCategoryError('');
+          setSaveError('');
+          setSaving(true);
           try {
             await onSave({
               templateName: templateName.trim(),
@@ -2182,22 +2327,24 @@ function TemplateDialog({ initialTemplate = null, onClose, onSave }) {
                 frequency: medicine.frequency.trim(),
                 sortOrder,
               })),
-            })
-            close()
+            });
+            close();
           } catch (failure) {
-            setCustomCategoryError(failure.fieldErrors?.customCategoryName || '')
+            setCustomCategoryError(failure.fieldErrors?.customCategoryName || '');
             if (!failure.fieldErrors?.customCategoryName) {
-              setSaveError(failure.message || 'Care template could not be saved.')
+              setSaveError(failure.message || 'Care template could not be saved.');
             }
           } finally {
-            setSaving(false)
+            setSaving(false);
           }
         }}
       >
         <div className="portal-drawer-head">
           <div>
             <p className="portal-kicker">DOCTOR-PRIVATE</p>
-            <h2 id="template-title">{initialTemplate ? 'Edit care template' : 'Create care template'}</h2>
+            <h2 id="template-title">
+              {initialTemplate ? 'Edit care template' : 'Create care template'}
+            </h2>
           </div>
           <button
             type="button"
@@ -2210,264 +2357,328 @@ function TemplateDialog({ initialTemplate = null, onClose, onSave }) {
         </div>
         <div className="portal-template-modal-body">
           <section className="portal-template-fields" aria-label="Template details">
-        <label>
-          Template name
-          <input
-            required
-            value={templateName}
-            onChange={(event) => setTemplateName(event.target.value)}
-            placeholder="e.g. Seasonal allergy"
-          />
-        </label>
-        <label>
-          Category
-          <select
-            value={category}
-            onChange={(event) => {
-              const nextCategory = event.target.value
-              setCategory(nextCategory)
-              if (nextCategory !== 'OTHER') {
-                setCustomCategoryName('')
-                setCustomCategoryError('')
-              }
-            }}
-          >
-            <option value="GENERAL_OPD">General OPD</option>
-            <option value="GENERAL_MEDICINE">General Medicine</option>
-            <option value="CHRONIC_CARE">Chronic Care</option>
-            <option value="PEDIATRICS">Pediatrics</option>
-            <option value="ENT">ENT</option>
-            <option value="DERMATOLOGY">Dermatology</option>
-            <option value="OPHTHALMOLOGY">Ophthalmology</option>
-            <option value="ORTHOPEDICS">Orthopedics</option>
-            <option value="OBSTETRICS_GYNECOLOGY">Obstetrics &amp; Gynecology</option>
-            <option value="CARDIOLOGY">Cardiology</option>
-            <option value="PULMONOLOGY">Pulmonology</option>
-            <option value="POST_OP_DISCHARGE">Post-Op / Discharge</option>
-            <option value="PREVENTIVE_HEALTH">Preventive Health</option>
-            <option value="OTHER">Other / Custom</option>
-          </select>
-        </label>
-        {category === 'OTHER' && (
-          <label className="portal-template-custom-category">
-            Custom category
-            <input
-              aria-label="Custom category"
-              aria-describedby="custom-category-hint"
-              aria-invalid={Boolean(customCategoryError)}
-              aria-required="true"
-              maxLength={60}
-              value={customCategoryName}
-              onChange={(event) => {
-                setCustomCategoryName(event.target.value)
-                if (event.target.value.trim()) setCustomCategoryError('')
-              }}
-            />
-            <span
-              id="custom-category-hint"
-              className={customCategoryError ? 'portal-template-field-error' : 'portal-template-field-hint'}
-              role={customCategoryError ? 'alert' : undefined}
-            >
-              {customCategoryError || 'Maximum 60 characters'}
-            </span>
-          </label>
-        )}
-        <label>
-          Instructions
-          <textarea
-            required
-            value={instructions}
-            onChange={(event) => setInstructions(event.target.value)}
-            placeholder="Add reusable advice or clinical notes"
-          />
-        </label>
-          </section>
-          <section className="portal-template-medicines" aria-labelledby="template-medicines-title">
-          <div className="portal-template-medicines-heading">
-            <h3 id="template-medicines-title">Medicines <span>{medicines.length}</span></h3>
-            <p>Add optional prescription details to this care template.</p>
-          </div>
-          <div className="portal-template-medicine-editor">
             <label>
-              Medicine name
+              Template name
               <input
-                list="template-medicine-suggestions"
-                value={medicineDraft.medicineName}
-                onChange={(event) => updateMedicineDraft('medicineName', event.target.value)}
-                maxLength={160}
-                placeholder="Type medicine name"
-              />
-              <datalist id="template-medicine-suggestions">
-                {medicineSuggestions.map((name) => <option key={name} value={name} />)}
-              </datalist>
-            </label>
-            <label>
-              Dose
-              <input
-                value={medicineDraft.dose}
-                onChange={(event) => updateMedicineDraft('dose', event.target.value)}
-                maxLength={64}
-                placeholder="e.g. 1 tablet"
+                required
+                value={templateName}
+                onChange={(event) => setTemplateName(event.target.value)}
+                placeholder="e.g. Seasonal allergy"
               />
             </label>
-            <div className="portal-template-medicine-presets" aria-label="Dose suggestions">
-              {doses.map((dose) => (
-                <button
-                  type="button"
-                  key={dose}
-                  className={medicineDraft.dose === dose ? 'is-selected' : ''}
-                  aria-pressed={medicineDraft.dose === dose}
-                  onClick={() => updateMedicineDraft('dose', dose)}
-                >
-                  {dose}
-                </button>
-              ))}
-            </div>
             <label>
-              Frequency
-              <input
-                value={medicineDraft.frequency}
-                onChange={(event) => updateMedicineDraft('frequency', event.target.value)}
-                maxLength={64}
-                placeholder="e.g. 1-0-0"
-              />
-            </label>
-            <div className="portal-template-medicine-presets" aria-label="Frequency suggestions">
-              {frequencies.map((frequency) => (
-                <button
-                  type="button"
-                  key={frequency}
-                  className={medicineDraft.frequency === frequency ? 'is-selected' : ''}
-                  aria-pressed={medicineDraft.frequency === frequency}
-                  onClick={() => updateMedicineDraft('frequency', frequency)}
-                >
-                  {frequency}
-                </button>
-              ))}
-            </div>
-            <div className="portal-template-medicine-duration">
-              <label>
-                Duration
-                <input
-                  type="number"
-                  min="1"
-                  max="999"
-                  step="1"
-                  value={medicineDraft.durationValue}
-                  onChange={(event) => updateMedicineDraft('durationValue', event.target.value)}
-                  placeholder="Optional"
-                />
-              </label>
-              <label>
-                Unit
-                <select
-                  value={medicineDraft.durationUnit}
-                  onChange={(event) => updateMedicineDraft('durationUnit', event.target.value)}
-                >
-                  <option value="DAYS">Days</option>
-                  <option value="WEEKS">Weeks</option>
-                  <option value="MONTHS">Months</option>
-                </select>
-              </label>
-            </div>
-            <div className="portal-template-medicine-presets" aria-label="Duration suggestions">
-              {durations.map((duration) => (
-                <button
-                  type="button"
-                  key={duration.label}
-                  className={
-                    medicineDraft.durationValue === duration.duration
-                      && medicineDraft.durationUnit === duration.unit.toUpperCase()
-                      ? 'is-selected'
-                      : ''
-                  }
-                  aria-pressed={
-                    medicineDraft.durationValue === duration.duration
-                    && medicineDraft.durationUnit === duration.unit.toUpperCase()
-                  }
-                  onClick={() => {
-                    updateMedicineDraft('durationValue', duration.duration)
-                    updateMedicineDraft('durationUnit', duration.unit.toUpperCase())
-                  }}
-                >
-                  {duration.label}
-                </button>
-              ))}
-            </div>
-            <label>
-              Food timing
+              Category
               <select
-                value={medicineDraft.foodTiming}
-                onChange={(event) => updateMedicineDraft('foodTiming', event.target.value)}
+                value={category}
+                onChange={(event) => {
+                  const nextCategory = event.target.value;
+                  setCategory(nextCategory);
+                  if (nextCategory !== 'OTHER') {
+                    setCustomCategoryName('');
+                    setCustomCategoryError('');
+                  }
+                }}
               >
-                <option value="">Optional</option>
-                {foodTimings.map((timing) => <option key={timing}>{timing}</option>)}
+                <option value="GENERAL_OPD">General OPD</option>
+                <option value="GENERAL_MEDICINE">General Medicine</option>
+                <option value="CHRONIC_CARE">Chronic Care</option>
+                <option value="PEDIATRICS">Pediatrics</option>
+                <option value="ENT">ENT</option>
+                <option value="DERMATOLOGY">Dermatology</option>
+                <option value="OPHTHALMOLOGY">Ophthalmology</option>
+                <option value="ORTHOPEDICS">Orthopedics</option>
+                <option value="OBSTETRICS_GYNECOLOGY">Obstetrics &amp; Gynecology</option>
+                <option value="CARDIOLOGY">Cardiology</option>
+                <option value="PULMONOLOGY">Pulmonology</option>
+                <option value="POST_OP_DISCHARGE">Post-Op / Discharge</option>
+                <option value="PREVENTIVE_HEALTH">Preventive Health</option>
+                <option value="OTHER">Other / Custom</option>
               </select>
             </label>
-          </div>
-          {medicineFormError && <p className="portal-template-field-error" role="alert">{medicineFormError}</p>}
-          <button
-            className="portal-secondary-button portal-template-add-medicine"
-            type="button"
-            onClick={addMedicine}
-          >
-            <Plus size={14} /> {editingMedicineId ? 'Update template medicine' : 'Add medicine to template'}
-          </button>
-          <div className="portal-template-medicine-list" aria-live="polite">
-            {medicines.map((medicine, index) => (
-              <article className="portal-template-medicine-row" key={medicine.id}>
-                <div>
-                  <strong>{medicine.medicineName}</strong>
-                  <div className="portal-template-medicine-chips">
-                    {[medicine.dose, medicine.frequency,
-                      medicine.durationValue && `${medicine.durationValue} ${medicine.durationUnit.toLowerCase()}`,
-                      medicine.foodTiming].filter(Boolean).map((summary) => (
-                      <span key={summary}>{summary}</span>
+            {category === 'OTHER' && (
+              <label className="portal-template-custom-category">
+                Custom category
+                <input
+                  aria-label="Custom category"
+                  aria-describedby="custom-category-hint"
+                  aria-invalid={Boolean(customCategoryError)}
+                  aria-required="true"
+                  maxLength={60}
+                  value={customCategoryName}
+                  onChange={(event) => {
+                    setCustomCategoryName(event.target.value);
+                    if (event.target.value.trim()) setCustomCategoryError('');
+                  }}
+                />
+                <span
+                  id="custom-category-hint"
+                  className={
+                    customCategoryError
+                      ? 'portal-template-field-error'
+                      : 'portal-template-field-hint'
+                  }
+                  role={customCategoryError ? 'alert' : undefined}
+                >
+                  {customCategoryError || 'Maximum 60 characters'}
+                </span>
+              </label>
+            )}
+            <label className="portal-template-instructions">
+              Instructions
+              <textarea
+                required
+                value={instructions}
+                onChange={(event) => setInstructions(event.target.value)}
+                placeholder="Add reusable advice or clinical notes"
+              />
+            </label>
+          </section>
+          <section className="portal-template-medicines" aria-labelledby="template-medicines-title">
+            <div className="portal-template-medicine-editor">
+              <div className="portal-template-med-top-grid">
+                {/* Row 1: Full-width Medicine name */}
+                <label className="portal-template-medicine-name portal-template-span-full">
+                  Medicine name
+                  <input
+                    list="template-medicine-suggestions"
+                    value={medicineDraft.medicineName}
+                    onChange={(event) => updateMedicineDraft('medicineName', event.target.value)}
+                    maxLength={160}
+                    placeholder="Type medicine name"
+                  />
+                  <datalist id="template-medicine-suggestions">
+                    {medicineSuggestions.map((name) => (
+                      <option key={name} value={name} />
+                    ))}
+                  </datalist>
+                </label>
+
+                {/* Row 2, Col 1: Dose + presets */}
+                <div className="portal-template-dose-freq-col">
+                  <div className="portal-template-medicine-duration portal-template-duration-inputs">
+                    <label className="portal-template-medicine-dose">
+                      Dose
+                      <input
+                        value={medicineDraft.dose}
+                        onChange={(event) => updateMedicineDraft('dose', event.target.value)}
+                        maxLength={64}
+                        placeholder="e.g. 1 tablet"
+                      />
+                    </label>
+                  </div>
+                  <div
+                    className="portal-template-medicine-presets portal-template-dose-presets"
+                    aria-label="Dose suggestions"
+                  >
+                    {doses.map((dose) => (
+                      <button
+                        type="button"
+                        key={dose}
+                        className={medicineDraft.dose === dose ? 'is-selected' : ''}
+                        aria-pressed={medicineDraft.dose === dose}
+                        onClick={() => updateMedicineDraft('dose', dose)}
+                      >
+                        {dose}
+                      </button>
                     ))}
                   </div>
                 </div>
-                <div className="portal-template-medicine-controls">
-                  <button
-                    type="button"
-                    aria-label={`Move ${medicine.medicineName} up`}
-                    disabled={index === 0}
-                    onClick={() => moveMedicine(medicine.id, -1)}
+
+                {/* Row 2, Col 2: Frequency + presets */}
+                <div className="portal-template-dose-freq-col">
+                  <div className="portal-template-medicine-duration portal-template-duration-inputs">
+                    <label>
+                      Frequency
+                      <input
+                        value={medicineDraft.frequency}
+                        onChange={(event) => updateMedicineDraft('frequency', event.target.value)}
+                        maxLength={64}
+                        placeholder="e.g. 1-0-0"
+                      />
+                    </label>
+                  </div>
+                  <div
+                    className="portal-template-medicine-presets portal-template-frequency-presets"
+                    aria-label="Frequency suggestions"
                   >
-                    <ChevronUp size={15} />
-                  </button>
-                  <button
-                    type="button"
-                    aria-label={`Move ${medicine.medicineName} down`}
-                    disabled={index === medicines.length - 1}
-                    onClick={() => moveMedicine(medicine.id, 1)}
-                  >
-                    <ChevronDown size={15} />
-                  </button>
-                  <button
-                    type="button"
-                    aria-label={`Edit ${medicine.medicineName}`}
-                    onClick={() => editMedicine(medicine)}
-                  >
-                    Edit
-                  </button>
-                  <button
-                    type="button"
-                    aria-label={`Remove ${medicine.medicineName}`}
-                    onClick={() => removeMedicine(medicine.id)}
-                  >
-                    Remove
-                  </button>
+                    {frequencies.map((frequency) => (
+                      <button
+                        type="button"
+                        key={frequency}
+                        className={medicineDraft.frequency === frequency ? 'is-selected' : ''}
+                        aria-pressed={medicineDraft.frequency === frequency}
+                        onClick={() => updateMedicineDraft('frequency', frequency)}
+                      >
+                        {frequency}
+                      </button>
+                    ))}
+                  </div>
                 </div>
-              </article>
-            ))}
-            {!medicines.length && (
-              <p className="portal-template-medicine-empty">No medicines added. You can save this as an advice-only template.</p>
+              </div>
+
+              <div className="portal-template-medicine-duration portal-template-duration-inputs">
+                <div className="portal-template-duration-row">
+                  <label className="portal-template-medicine-quantity">
+                    Duration
+                    <input
+                      type="number"
+                      min="1"
+                      max="999"
+                      step="1"
+                      value={medicineDraft.durationValue}
+                      onChange={(event) => updateMedicineDraft('durationValue', event.target.value)}
+                      placeholder="Optional"
+                    />
+                  </label>
+
+                  <label>
+                    Unit
+                    <select
+                      value={medicineDraft.durationUnit}
+                      onChange={(event) => updateMedicineDraft('durationUnit', event.target.value)}
+                    >
+                      <option value="DAYS">Days</option>
+                      <option value="WEEKS">Weeks</option>
+                      <option value="MONTHS">Months</option>
+                    </select>
+                  </label>
+                  <label>
+                    Qty
+                    <input
+                      type="number"
+                      min="0.001"
+                      max="999999999.999"
+                      step="0.001"
+                      value={medicineDraft.quantity}
+                      onChange={(event) => updateMedicineDraft('quantity', event.target.value)}
+                      placeholder="Optional"
+                    />
+                  </label>
+                </div>
+
+                <div
+                  className="portal-template-medicine-presets portal-template-duration-presets"
+                  aria-label="Duration suggestions"
+                >
+                  {durations.map((duration) => (
+                    <button
+                      type="button"
+                      key={duration.label}
+                      className={
+                        medicineDraft.durationValue === duration.duration &&
+                        medicineDraft.durationUnit === duration.unit.toUpperCase()
+                          ? 'is-selected'
+                          : ''
+                      }
+                      aria-pressed={
+                        medicineDraft.durationValue === duration.duration &&
+                        medicineDraft.durationUnit === duration.unit.toUpperCase()
+                      }
+                      onClick={() => {
+                        updateMedicineDraft('durationValue', duration.duration);
+                        updateMedicineDraft('durationUnit', duration.unit.toUpperCase());
+                      }}
+                    >
+                      {duration.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <label className="portal-template-medicine-food">
+                Food timing
+                <select
+                  value={medicineDraft.foodTiming}
+                  onChange={(event) => updateMedicineDraft('foodTiming', event.target.value)}
+                >
+                  <option value="">Optional</option>
+                  {foodTimings.map((timing) => (
+                    <option key={timing}>{timing}</option>
+                  ))}
+                </select>
+              </label>
+            </div>
+            {medicineFormError && (
+              <p className="portal-template-field-error" role="alert">
+                {medicineFormError}
+              </p>
             )}
-          </div>
+            <button
+              className="portal-secondary-button portal-template-add-medicine"
+              type="button"
+              onClick={addMedicine}
+            >
+              <Plus size={14} />{' '}
+              {editingMedicineId ? 'Update template medicine' : 'Add medicine to template'}
+            </button>
+            <div className="portal-template-medicine-list" aria-live="polite">
+              {medicines.map((medicine, index) => (
+                <article className="portal-template-medicine-row" key={medicine.id}>
+                  <div>
+                    <strong>{medicine.medicineName}</strong>
+                    <div className="portal-template-medicine-chips">
+                      {[
+                        medicine.dose,
+                        medicine.frequency,
+                        medicine.durationValue &&
+                          `${medicine.durationValue} ${medicine.durationUnit.toLowerCase()}`,
+                        medicine.quantity && `Qty ${medicine.quantity}`,
+                        medicine.foodTiming,
+                      ]
+                        .filter(Boolean)
+                        .map((summary) => (
+                          <span key={summary}>{summary}</span>
+                        ))}
+                    </div>
+                  </div>
+                  <div className="portal-template-medicine-controls">
+                    <button
+                      type="button"
+                      aria-label={`Move ${medicine.medicineName} up`}
+                      disabled={index === 0}
+                      onClick={() => moveMedicine(medicine.id, -1)}
+                    >
+                      <ChevronUp size={15} />
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={`Move ${medicine.medicineName} down`}
+                      disabled={index === medicines.length - 1}
+                      onClick={() => moveMedicine(medicine.id, 1)}
+                    >
+                      <ChevronDown size={15} />
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={`Edit ${medicine.medicineName}`}
+                      onClick={() => editMedicine(medicine)}
+                    >
+                      Edit
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={`Remove ${medicine.medicineName}`}
+                      onClick={() => removeMedicine(medicine.id)}
+                    >
+                      Remove
+                    </button>
+                  </div>
+                </article>
+              ))}
+              {!medicines.length && (
+                <p className="portal-template-medicine-empty">
+                  No medicines added. You can save this as an advice-only template.
+                </p>
+              )}
+            </div>
           </section>
         </div>
         <footer className="portal-template-modal-footer">
-          {saveError && <p className="portal-template-error" role="alert">{saveError}</p>}
+          {saveError && (
+            <p className="portal-template-error" role="alert">
+              {saveError}
+            </p>
+          )}
           <div className="portal-template-modal-actions">
             <span className="portal-template-medicine-count">Medicines ({medicines.length})</span>
             <button className="portal-secondary-button" type="button" onClick={close}>
@@ -2480,5 +2691,5 @@ function TemplateDialog({ initialTemplate = null, onClose, onSave }) {
         </footer>
       </form>
     </div>
-  )
+  );
 }

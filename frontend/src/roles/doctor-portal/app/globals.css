@@ -628,9 +628,6 @@ textarea:focus-visible {
   border: 1px solid #e7edef;
   border-radius: var(--radius);
   background: var(--surface);
-  box-shadow:
-    7px 7px 15px #cbd4d8,
-    -7px -7px 15px #ffffff;
 }
 
 .panel-heading {

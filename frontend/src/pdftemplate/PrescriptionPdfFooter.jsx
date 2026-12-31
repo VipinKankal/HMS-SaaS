@@ -1,5 +1,9 @@
 import QRCode from 'qrcode';
 import React, { useState, useEffect } from 'react';
+import {
+  localizePrescriptionFollowUp,
+  normalizePrescriptionLanguage,
+} from './prescriptionLocalization';
 
 const PdfFooter = ({
   hospital = {},
@@ -7,8 +11,13 @@ const PdfFooter = ({
   totalPages = 1,
   signatory,
   followUpLabel,
+  followUpDate,
+  nextVisitDate,
+  followUpTime,
+  nextVisitTime,
   advice = [],
   pdfUrl,
+  language,
 }) => {
   const [qrCodeUrl, setQrCodeUrl] = useState('');
   const [qrError, setQrError] = useState(false);
@@ -62,28 +71,43 @@ const PdfFooter = ({
           {qrError && <span role="alert">PDF QR unavailable</span>}
         </div>
 
-        {(followUpLabel || advice.length > 0) && (
+        {(() => {
+          const normalizedLanguage = normalizePrescriptionLanguage(language);
+          const followUp = localizePrescriptionFollowUp({
+            followUpDate,
+            nextVisitDate,
+            followUpTime,
+            nextVisitTime,
+            followUpLabel,
+          }, normalizedLanguage);
+          const hasFollowUp = Boolean(followUp.text);
+          return (hasFollowUp || advice.length > 0) && (
           <div className="pdf-footer-clinical-notes">
-            {followUpLabel && (
-              <p className="pdf-footer-follow-up">{followUpLabel}</p>
+            {hasFollowUp && (
+              <p className="pdf-footer-follow-up" style={{ color: '#b91c1c' }}>
+                <strong>{followUp.label} :</strong> {followUp.text}
+              </p>
             )}
             {advice.length > 0 && (
-              <ul className="pdf-footer-advice">
-                {advice.map((item, index) => (
-                  <li key={`${index}-${item}`}>{item}</li>
-                ))}
-              </ul>
+              <div className="pdf-footer-advice" style={{ color: '#161617' }}>
+                <strong style={{ color: '#161617' }}>Care advice :</strong>
+                <ul style={{ color: '#161617' }}>
+                  {advice.map((item, index) => (
+                    <li key={`${index}-${item}`} style={{ color: '#161617' }}>{item}</li>
+                  ))}
+                </ul>
+              </div>
             )}
           </div>
-        )}
+          );
+        })()}
 
         <div className="pdf-signature-box">
           <div className="pdf-signature-line" />
-          <strong>{signatory || 'Dr. Aarav Kulkarni (MD Medicine)'}</strong>
-          <span>Authorized Signatory</span>
-          <p className="pdf-disclaimer">
-            Computer-generated clinical document. Valid with authorized signature/stamp.
-          </p>
+          <strong style={{ fontSize: '0.6rem', padding: '0.2rem 0.2rem',fontFamily: 'revert-layer' }}>
+            {signatory || 'Dr. Aarav Kulkarni (MD Medicine)'}
+          </strong>
+          <span style={{ fontSize: '0.6rem' }} >Authorized Signatory</span>
         </div>
       </div>
 

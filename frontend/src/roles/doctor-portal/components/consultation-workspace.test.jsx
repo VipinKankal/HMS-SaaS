@@ -53,6 +53,21 @@ describe('ConsultationWorkspace care templates', () => {
     expect(screen.queryByRole('button', { name: 'Add clinical note' })).not.toBeInTheDocument();
   });
 
+  it('adds a consultation medicine with its prescribed quantity', () => {
+    render(<ConsultationWorkspace embedded />);
+    fireEvent.click(screen.getByRole('button', { name: '2 Medicines' }));
+    fireEvent.change(screen.getByLabelText('Medicine name'), { target: { value: 'Cetirizine' } });
+    fireEvent.change(screen.getByLabelText('Dose'), { target: { value: '1 tablet' } });
+    fireEvent.change(screen.getByLabelText('Frequency'), { target: { value: '1-0-0' } });
+    fireEvent.change(screen.getByRole('spinbutton', { name: 'Duration' }), { target: { value: '5' } });
+    fireEvent.change(screen.getByLabelText('Qty'), { target: { value: '10' } });
+    fireEvent.change(screen.getByLabelText('Food timing'), { target: { value: 'After food' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add medicine' }));
+
+    expect(screen.getByText('Cetirizine')).toBeInTheDocument();
+    expect(screen.getByText(/Qty 10/)).toBeInTheDocument();
+  });
+
   it('hydrates a direct consultation route from its appointment and does not show demo patient or clinical values', async () => {
     mocks.fetchDoctorConsultation.mockResolvedValue({
       appointment: {
@@ -388,6 +403,7 @@ describe('ConsultationWorkspace care templates', () => {
           durationUnit: 'Days',
           foodTiming: 'After food',
           notes: 'Server medicine note',
+          quantity: 6,
         }],
         followUp: { required: true, date: '2027-01-04', time: '09:15:00' },
         investigations: [investigation],
@@ -428,6 +444,7 @@ describe('ConsultationWorkspace care templates', () => {
         durationUnit: 'Days',
         foodTiming: 'After food',
         notes: 'Server medicine note',
+        quantity: 6,
       }],
       followUp: { required: true, date: '2027-01-04', time: '09:15' },
       investigations: [{
@@ -516,7 +533,13 @@ describe('ConsultationWorkspace care templates', () => {
         status: 'DRAFT',
         chiefComplaint: 'Recurring headache',
         assessment: 'Tension headache',
+        examinationNotes: '<p><strong>Neck stiffness</strong></p>',
         advice: 'Continue hydration',
+        followUp: {
+          required: true,
+          date: '2026-12-31',
+          time: '10:30',
+        },
         medicines: [{
           id: 'medicine-1',
           name: 'Cetirizine',
@@ -568,12 +591,20 @@ describe('ConsultationWorkspace care templates', () => {
     expect(patientDetails).toHaveTextContent('42 Yrs / Female');
     expect(patientDetails).toHaveTextContent('30 Dec 2026');
     expect(dialog).toHaveTextContent('Clinic API');
+    expect(dialog).toHaveTextContent('C/o :');
+    expect(dialog).toHaveTextContent('Recurring headache');
+    expect(dialog).toHaveTextContent('Clinical note :');
+    expect(dialog).toHaveTextContent('Neck stiffness');
+    expect(dialog).toHaveTextContent('Care advice :');
+    expect(dialog).toHaveTextContent('Continue hydration');
+    expect(dialog).toHaveTextContent('Follow-up visit :');
+    expect(dialog).toHaveTextContent('31 December 2026');
     expect(dialog).toHaveTextContent('Cetirizine');
     expect(dialog).toHaveTextContent('Cetirizine 10 mg');
     expect(dialog).toHaveTextContent('0-0-1');
     expect(dialog).toHaveTextContent('Daily for 40 days');
     expect(dialog).toHaveTextContent('(per day)');
-    expect(dialog).toHaveTextContent('40');
+    expect(dialog.querySelector('.pdf-rx-entry-qty')).toHaveTextContent('40');
     expect(dialog).toHaveTextContent('Complete Blood Count');
     expect(dialog).toHaveTextContent('Bring prior report');
     expect(dialog).toHaveTextContent('Continue hydration');
@@ -714,6 +745,7 @@ describe('ConsultationWorkspace care templates', () => {
               durationValue: 5,
               durationUnit: 'DAYS',
               foodTiming: 'AFTER_FOOD',
+              quantity: 10,
             },
           ],
         }]}
@@ -727,6 +759,7 @@ describe('ConsultationWorkspace care templates', () => {
 
     expect(screen.queryByText('Cetirizine')).not.toBeInTheDocument();
     expect(screen.getByText('Ibuprofen')).toBeInTheDocument();
+    expect(screen.getByText(/Qty 10/)).toBeInTheDocument();
     expect(screen.getByText(/Applied 1 medicine from Seasonal care/)).toBeInTheDocument();
   });
 

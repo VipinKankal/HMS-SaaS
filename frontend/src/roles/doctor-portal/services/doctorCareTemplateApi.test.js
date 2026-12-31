@@ -34,6 +34,7 @@ describe('doctor care template API', () => {
           durationUnit: 'DAYS',
           foodTiming: 'AFTER_FOOD',
           sortOrder: 0,
+          quantity: 12,
         }],
       },
     }), { status: 201 }));
@@ -51,6 +52,7 @@ describe('doctor care template API', () => {
         durationValue: 3,
         durationUnit: 'DAYS',
         foodTiming: 'After food',
+        quantity: '12',
       }],
     });
 
@@ -63,12 +65,14 @@ describe('doctor care template API', () => {
       durationUnit: 'DAYS',
       foodTiming: 'AFTER_FOOD',
       sortOrder: 0,
+      quantity: 12,
     }]);
     expect(payload.medicines[0]).not.toHaveProperty('id');
     expect(saved.medicines[0]).toMatchObject({
       medicineName: 'Cetirizine',
       foodTiming: 'After food',
       sortOrder: 0,
+      quantity: '12',
     });
     expect(saved.favorite).toBe(true);
     expect(saved).not.toHaveProperty('version');

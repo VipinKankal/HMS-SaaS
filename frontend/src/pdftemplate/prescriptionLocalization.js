@@ -201,3 +201,84 @@ export function localizePrescriptionMedicine(medicine = {}, language) {
     qty: medicine.qty ?? medicine.quantity,
   };
 }
+
+const followUpLabels = {
+  en: 'Follow-up visit',
+  hi: 'फ़ॉलो-अप विज़िट',
+  mr: 'फेरतपासणी',
+};
+
+const monthNames = {
+  en: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
+  hi: ['जनवरी', 'फ़रवरी', 'मार्च', 'अप्रैल', 'मई', 'जून', 'जुलाई', 'अगस्त', 'सितंबर', 'अक्टूबर', 'नवंबर', 'दिसंबर'],
+  mr: ['जानेवारी', 'फेब्रुवारी', 'मार्च', 'एप्रिल', 'मे', 'जून', 'जुलै', 'ऑगस्ट', 'सप्टेंबर', 'ऑक्टोबर', 'नोव्हेंबर', 'डिसेंबर'],
+};
+
+const weekdayNames = {
+  en: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'],
+  hi: ['रविवार', 'सोमवार', 'मंगलवार', 'बुधवार', 'गुरुवार', 'शुक्रवार', 'शनिवार'],
+  mr: ['रविवार', 'सोमवार', 'मंगळवार', 'बुधवार', 'गुरुवार', 'शुक्रवार', 'शनिवार'],
+};
+
+const legacyMonths = {
+  january: 1, february: 2, march: 3, april: 4, may: 5, june: 6,
+  july: 7, august: 8, september: 9, october: 10, november: 11, december: 12,
+  जानेवारी: 1, फेब्रुवारी: 2, एप्रिल: 4, मे: 5, जून: 6, जुलै: 7,
+  ऑगस्ट: 8, सप्टेंबर: 9, ऑक्टोबर: 10, नोव्हेंबर: 11, डिसेंबर: 12,
+  जनवरी: 1, फ़रवरी: 2, फरवरी: 2, मार्च: 3, अप्रैल: 4, मई: 5,
+  जुलाई: 7, अगस्त: 8, सितंबर: 9, अक्टूबर: 10, नवम्बर: 11, नवंबर: 11, दिसम्बर: 12, दिसंबर: 12,
+};
+
+function parseLegacyFollowUp(value) {
+  const text = String(value || '').trim();
+  if (!text) return null;
+
+  const dateMatch = text.match(/(\d{1,2})[-/\s](?:(\d{1,2})|([A-Za-z\u0900-\u097F\uA8E0-\uA8FF]+))[-/\s](\d{4})/u);
+  if (!dateMatch) return null;
+
+  const [, dayText, numericMonth, monthText, yearText] = dateMatch;
+  const month = numericMonth
+    ? Number(numericMonth)
+    : legacyMonths[String(monthText).toLowerCase()];
+  const day = Number(dayText);
+  const year = Number(yearText);
+  if (!month || month < 1 || month > 12 || day < 1 || day > 31) return null;
+
+  const timeMatch = text.match(/\b(\d{1,2}:\d{2})(?:\s*(?:am|pm))?\b/iu);
+  const weekdayMatch = text.match(/\b(Sunday|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|रविवार|सोमवार|मंगलवार|बुधवार|गुरुवार|शुक्रवार|शनिवार|रविवार|मंगळवार)\b/iu);
+  return { day, month, year, time: timeMatch?.[1] || '', weekday: weekdayMatch?.[1] || '' };
+}
+
+export function localizePrescriptionFollowUp({
+  followUpDate,
+  nextVisitDate,
+  followUpTime,
+  nextVisitTime,
+  followUpLabel,
+} = {}, language) {
+  const normalizedLanguage = normalizePrescriptionLanguage(language);
+  const dateValue = followUpDate || nextVisitDate;
+  const timeValue = followUpTime || nextVisitTime || '';
+  let parsed = null;
+
+  if (dateValue) {
+    const iso = String(dateValue).match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (iso) {
+      const [, yearText, monthText, dayText] = iso;
+      parsed = { day: Number(dayText), month: Number(monthText), year: Number(yearText), time: timeValue };
+    }
+  }
+  if (parsed && !parsed.time) {
+    const legacy = parseLegacyFollowUp(followUpLabel);
+    if (legacy?.time) parsed.time = legacy.time;
+  }
+  if (!parsed) parsed = parseLegacyFollowUp(followUpLabel);
+  if (!parsed) return { label: followUpLabels[normalizedLanguage], text: '' };
+
+  const date = new Date(Date.UTC(parsed.year, parsed.month - 1, parsed.day));
+  if (Number.isNaN(date.getTime())) return { label: followUpLabels[normalizedLanguage], text: '' };
+  const weekday = weekdayNames[normalizedLanguage][date.getUTCDay()];
+  const dateText = `${parsed.day} ${monthNames[normalizedLanguage][parsed.month - 1]} ${parsed.year} ${weekday}`;
+  const text = dateText;
+  return { label: followUpLabels[normalizedLanguage], text };
+}

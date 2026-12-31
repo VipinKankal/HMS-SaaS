@@ -602,6 +602,7 @@ describe('DoctorPortal route state', () => {
     fireEvent.change(screen.getByLabelText('Medicine name'), { target: { value: ' Cetirizine ' } });
     fireEvent.change(screen.getByLabelText('Dose'), { target: { value: ' 1 tablet ' } });
     fireEvent.change(screen.getByLabelText('Frequency'), { target: { value: ' 1-0-0 ' } });
+    fireEvent.change(screen.getByLabelText('Qty'), { target: { value: '12' } });
     fireEvent.click(screen.getByRole('button', { name: /Add medicine to template/ }));
     expect(screen.getByText('Cetirizine')).toBeInTheDocument();
     expect(screen.getByText('Medicines (1)')).toBeInTheDocument();
@@ -625,6 +626,7 @@ describe('DoctorPortal route state', () => {
           durationValue: '',
           durationUnit: '',
           foodTiming: '',
+          quantity: '12',
           sortOrder: 0,
         }],
       });

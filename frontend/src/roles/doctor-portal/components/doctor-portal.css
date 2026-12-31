@@ -1941,6 +1941,7 @@
   gap: 7px;
 }
 
+
 .portal-template-medicine-duration label {
   min-width: 0;
   margin: 0;
@@ -3107,5 +3108,150 @@
   .patient-profile-pagination-controls {
     width: 100%;
     justify-content: space-between;
+  }
+}
+
+
+/* 1. Dose & Frequency side-by-side */
+.portal-template-dose-freq-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem 1rem;
+  align-items: start;
+}
+
+.portal-template-dose-freq-col {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  min-width: 0;
+}
+
+/* Purani 2-col rule ko override karein taaki column ke andar full width mile */
+.portal-template-dose-freq-col .portal-template-duration-inputs {
+  display: block;
+  grid-template-columns: none;
+}
+
+/* 2. Duration + Unit + Qty ek hi 3-column row mein */
+.portal-template-duration-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.65rem 0.75rem;
+  align-items: start;
+}
+
+/* Agar Duration/Unit/Qty ke upar purani class lagi hai to reset karein */
+.portal-template-duration-grid.portal-template-duration-inputs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+/* 3. Chips ko poori width mein wrap karein taaki 6M alag line mein na gire */
+.portal-template-duration-presets {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.portal-template-dose-freq-row label,
+.portal-template-duration-grid label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  min-width: 0;
+}
+
+.portal-template-dose-freq-row input,
+.portal-template-duration-grid input,
+.portal-template-duration-grid select {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+@media (max-width: 768px) {
+  .portal-template-dose-freq-row,
+  .portal-template-duration-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.portal-template-medicine-duration.portal-template-duration-inputs {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.portal-template-duration-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.65rem 0.75rem;
+  align-items: end;
+}
+
+.portal-template-duration-row label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  min-width: 0;
+}
+
+.portal-template-duration-row input,
+.portal-template-duration-row select {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.portal-template-duration-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+@media (max-width: 768px) {
+  .portal-template-duration-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+
+
+.portal-template-med-top-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem 1rem;
+  align-items: start;
+}
+
+.portal-template-span-full {
+  grid-column: 1 / -1;
+}
+
+.portal-template-dose-freq-col {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  min-width: 0;
+}
+
+.portal-template-med-top-grid label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  min-width: 0;
+}
+
+.portal-template-med-top-grid input {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+@media (max-width: 768px) {
+  .portal-template-med-top-grid {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

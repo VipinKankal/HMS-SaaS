@@ -73,7 +73,7 @@ class CareTemplateValidationTest {
                 null,
                 "Review next week",
                 java.util.List.of(new CareTemplateMedicineRequest(
-                        "m".repeat(161), null, null, 0, "DAYS", null, 0))));
+                        "m".repeat(161), null, null, 0, "DAYS", null, 0, null))));
 
         assertThat(invalid).anyMatch(violation ->
                 violation.getPropertyPath().toString().equals("medicines[0].medicineName"));
@@ -90,8 +90,23 @@ class CareTemplateValidationTest {
                 "Use as directed",
                 java.util.List.of(new CareTemplateMedicineRequest(
                         "Saline nasal spray", "2 sprays", "1-1-1", 7,
-                        "DAYS", "INDEPENDENT", 0))));
+                        "DAYS", "INDEPENDENT", 0, null))));
 
         assertThat(violations).isEmpty();
+    }
+
+    @Test
+    void rejectsNonPositiveMedicineQuantity() {
+        var violations = validator.validate(new CareTemplateRequest(
+                "Seasonal care",
+                CareTemplateCategory.GENERAL_MEDICINE,
+                null,
+                "Review next week",
+                java.util.List.of(new CareTemplateMedicineRequest(
+                        "Cetirizine", "1 tablet", "1-0-0", 3, "DAYS", "AFTER_FOOD", 0,
+                        java.math.BigDecimal.ZERO))));
+
+        assertThat(violations).anyMatch(violation ->
+                violation.getPropertyPath().toString().equals("medicines[0].quantity"));
     }
 }

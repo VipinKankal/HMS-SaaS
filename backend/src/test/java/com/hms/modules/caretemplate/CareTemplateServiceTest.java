@@ -82,6 +82,8 @@ class CareTemplateServiceTest {
         assertThat(response.medicines()).extracting("medicineName")
                 .containsExactly("Cetirizine", "Paracetamol");
         assertThat(response.medicines()).extracting("sortOrder").containsExactly(0, 1);
+        assertThat(response.medicines()).extracting("quantity")
+                .containsExactly(new java.math.BigDecimal("10"), new java.math.BigDecimal("10"));
     }
 
     @Test
@@ -172,7 +174,8 @@ class CareTemplateServiceTest {
 
     private static CareTemplateMedicineRequest medicine(String name, String dose, int order) {
         return new CareTemplateMedicineRequest(
-                name, dose, "1-0-0", 3, "DAYS", "AFTER_FOOD", order);
+                name, dose, "1-0-0", 3, "DAYS", "AFTER_FOOD", order,
+                new java.math.BigDecimal("10"));
     }
 
     private static CareTemplateMedicine existingMedicine(CareTemplate template, String name, int order) {

@@ -455,8 +455,17 @@
 
 .pdf-footer-advice {
   margin: 0;
+  color: #161617;
+  font-weight: 700;
+}
+
+.pdf-footer-advice strong {
+  color: #161617;
+}
+
+.pdf-footer-advice ul {
+  margin: 2px 0 0;
   padding-left: 14px;
-  color: var(--text-muted);
 }
 
 .pdf-footer-advice li {
@@ -564,24 +573,32 @@
 }
 
 .pdf-rx-diagnosis-row,
-.pdf-rx-co-row {
+.pdf-rx-co-row,
+.pdf-rx-clinical-row {
   margin: 2px 0;
   font-size: 8pt;
   line-height: 1.35;
 }
 
 .pdf-rx-diag-label,
-.pdf-rx-co-label {
+.pdf-rx-co-label,
+.pdf-rx-clinical-label {
   color: #1e3a8a;
   font-weight: 700;
   margin-right: 6px;
 }
 
 .pdf-rx-diag-value,
-.pdf-rx-co-value {
+.pdf-rx-co-value,
+.pdf-rx-clinical-value {
   color: #0f172a;
   font-weight: 700;
   letter-spacing: 0.01em;
+}
+
+.pdf-rx-clinical-value p {
+  display: inline;
+  margin: 0;
 }
 
 .pdf-rx-sheet-section {

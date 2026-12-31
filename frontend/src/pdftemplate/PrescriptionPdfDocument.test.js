@@ -4,6 +4,7 @@ import { buildPages, splitPageAt, normalizeLabTests } from './PrescriptionPdfDoc
 import {
   localizePrescriptionMedicine,
   normalizePrescriptionLanguage,
+  localizePrescriptionFollowUp,
 } from './prescriptionLocalization';
 
 const makeMedications = (count) =>
@@ -27,6 +28,43 @@ describe('investigation PDF data', () => {
       testName: 'Outside MRI',
       urgency: '(External)',
     }]);
+  });
+});
+
+describe('follow-up localization', () => {
+  it('localizes structured ISO follow-up dates and labels', () => {
+    expect(localizePrescriptionFollowUp({
+      followUpDate: '2026-12-30',
+      followUpTime: '10:30',
+    }, 'mr')).toMatchObject({
+      label: 'फेरतपासणी',
+      text: '30 डिसेंबर 2026 बुधवार',
+    });
+    expect(localizePrescriptionFollowUp({
+      nextVisitDate: '2026-12-30',
+      nextVisitTime: '10:30',
+    }, 'hi')).toMatchObject({
+      label: 'फ़ॉलो-अप विज़िट',
+      text: '30 दिसंबर 2026 बुधवार',
+    });
+  });
+
+  it('localizes legacy English follow-up labels without losing the date', () => {
+    expect(localizePrescriptionFollowUp({
+      followUpLabel: 'फेरतपासणी : 30-December-2026 बुधवार',
+    }, 'mr')).toMatchObject({
+      label: 'फेरतपासणी',
+      text: '30 डिसेंबर 2026 बुधवार',
+    });
+  });
+
+  it('falls back to English for unknown languages', () => {
+    expect(localizePrescriptionFollowUp({
+      followUpDate: '2026-12-30',
+    }, 'fr')).toMatchObject({
+      label: 'Follow-up visit',
+      text: '30 December 2026 Wednesday',
+    });
   });
 });
 
@@ -86,6 +124,16 @@ describe('prescription table localization', () => {
 });
 
 describe('PDF pagination', () => {
+  it('shows the first page clinical summary when only a clinical note is present', () => {
+    const [page] = buildPages({
+      medications: [],
+      labTests: [],
+      clinicalNotes: { examination: '<p>Neck stiffness</p>' },
+    });
+
+    expect(page.showClinicalSummary).toBe(true);
+  });
+
   it('moves an overflowing medicine and its suffix without losing or duplicating items', () => {
     const medications = makeMedications(7);
     const labTests = makeLabTests(3);

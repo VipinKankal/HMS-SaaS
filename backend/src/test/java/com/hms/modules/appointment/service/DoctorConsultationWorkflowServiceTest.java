@@ -263,7 +263,8 @@ class DoctorConsultationWorkflowServiceTest {
         when(consultationService.complete(consultationId)).thenReturn(consultation("COMPLETED"));
         when(appointments.completeFromDoctorWorkflow(appointmentId)).thenReturn(appointment("COMPLETED"));
         var medicine = new ConsultationMedicineRequest(
-                "Medicine", "1 tablet", "1-0-0", 5, "Days", "After food", "With water");
+                "Medicine", "1 tablet", "1-0-0", 5, "Days", "After food", "With water",
+                new java.math.BigDecimal("5"));
         var lab = new InvestigationItemRequest(
                 "CBC", "LAB", "IN_HOUSE", UUID.randomUUID(), null, false);
         var radiology = new InvestigationItemRequest(
@@ -275,7 +276,8 @@ class DoctorConsultationWorkflowServiceTest {
                 new ConsultationFollowUpRequest(true, LocalDate.of(2026, 12, 28), LocalTime.of(9, 0)));
         when(prescriptions.saveConsultationMedicines(visitId, List.of(medicine), true))
                 .thenReturn(List.of(new ConsultationMedicineResponse(
-                        "Medicine", "1 tablet", "1-0-0", 5, "Days", "After food", "With water")));
+                        "Medicine", "1 tablet", "1-0-0", 5, "Days", "After food", "With water",
+                        new java.math.BigDecimal("5"))));
 
         var result = service.complete(appointmentId, request);
 

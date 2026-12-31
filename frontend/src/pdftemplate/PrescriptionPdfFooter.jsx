@@ -1,5 +1,6 @@
 import QRCode from 'qrcode';
 import React, { useState, useEffect } from 'react';
+
 import {
   localizePrescriptionFollowUp,
   normalizePrescriptionLanguage,

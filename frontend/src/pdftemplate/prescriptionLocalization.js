@@ -233,7 +233,7 @@ function parseLegacyFollowUp(value) {
   const text = String(value || '').trim();
   if (!text) return null;
 
-  const dateMatch = text.match(/(\d{1,2})[-/\s](?:(\d{1,2})|([A-Za-z\u0900-\u097F\uA8E0-\uA8FF]+))[-/\s](\d{4})/u);
+  const dateMatch = text.match(/(\d{1,2})[-/\s](?:(\d{1,2})|([\p{L}]+))[-/\s](\d{4})/u);
   if (!dateMatch) return null;
 
   const [, dayText, numericMonth, monthText, yearText] = dateMatch;

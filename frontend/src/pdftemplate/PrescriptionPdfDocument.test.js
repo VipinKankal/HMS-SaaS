@@ -2,9 +2,9 @@ import { it, expect, describe } from 'vitest';
 
 import { buildPages, splitPageAt, normalizeLabTests } from './PrescriptionPdfDocument';
 import {
+  localizePrescriptionFollowUp,
   localizePrescriptionMedicine,
   normalizePrescriptionLanguage,
-  localizePrescriptionFollowUp,
 } from './prescriptionLocalization';
 
 const makeMedications = (count) =>

@@ -96,7 +96,7 @@ describe('patientMappers', () => {
     const year = new Date().getFullYear() - 30;
     expect(estimateDateOfBirthFromAge(30).startsWith(String(year))).toBe(true);
     expect(calculateAgeFromDob('1990-04-12', new Date(2026, 10, 25))).toBe(36);
-    expect(calculateAgeFromDob('2027-01-01')).toBe('—');
+    expect(calculateAgeFromDob('2027-01-01', new Date(2026, 11, 31))).toBe('—');
   });
 
   it('uses the same February 28 leap-day anniversary as the backend', () => {
@@ -204,7 +204,7 @@ describe('patientMappers', () => {
       {
         ...normalForm,
         firstName: 'Asha2',
-        dob: '2027-01-01',
+        dob: `${new Date().getFullYear() + 1}-01-01`,
         mobile: '12345',
         pin: 'SW1A',
         idNumber: '',

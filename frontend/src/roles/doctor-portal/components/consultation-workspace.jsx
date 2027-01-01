@@ -36,8 +36,8 @@ import FollowUpScheduler from './follow-up-scheduler'
 import ClinicalNoteEditor, { sanitizeClinicalNoteHtml } from './clinical-note-editor'
 import { normalizePrescriptionLanguage } from '../../../pdftemplate/prescriptionLocalization'
 import {
-  clearConsultationDraft,
   readConsultationDraft,
+  clearConsultationDraft,
   writeConsultationDraft,
 } from '../services/consultationDraftStore'
 import {

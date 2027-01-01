@@ -473,7 +473,7 @@ export function IPDDischargeForm({
     return () => {
       active = false;
     };
-  }, [admissionId, sessionRole]);
+  }, [activeAdmission?.patientId, admissionId, sessionRole]);
 
   async function handleCreateDraft(event) {
     event.preventDefault();

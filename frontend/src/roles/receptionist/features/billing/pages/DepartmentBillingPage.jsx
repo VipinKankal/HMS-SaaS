@@ -5,8 +5,8 @@ import { X, Eye, Clock3, ScanLine, CheckCircle2, FlaskConical, ClipboardList } f
 
 import { fetchBillingRecords } from '../services/billingApi';
 import { fetchPatientDirectory } from '../../patients/services/patientApi';
-import { getSessionManager, hasSessionPermission } from '../../../../../services/sessionManager';
 import PatientServiceBookingModal from '../components/PatientServiceBookingModal';
+import { getSessionManager, hasSessionPermission } from '../../../../../services/sessionManager';
 
 const DEPARTMENT_BILLING_PAGE_SIZE = 10;
 
@@ -153,7 +153,7 @@ export default function DepartmentBillingPage({ type, onToast }) {
     } finally {
       if (!signal?.aborted) setLoading(false);
     }
-  }, [canViewLabReports, canViewRadiologyReports, canViewReports, canViewRadiologyStudies, isLab, type]);
+  }, [canViewReports, isLab, type]);
 
   useEffect(() => {
     const controller = new AbortController();

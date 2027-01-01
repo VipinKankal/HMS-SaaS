@@ -260,7 +260,16 @@ class DoctorConsultationWorkflowServiceTest {
         when(consultations.findByOpdVisitId(visitId)).thenReturn(List.of(encounter));
         when(consultationService.update(eq(consultationId), any()))
                 .thenReturn(consultation("DRAFT"));
-        when(consultationService.complete(consultationId)).thenReturn(consultation("COMPLETED"));
+        Instant completedAt = Instant.parse("2026-04-26T05:00:00Z");
+        var finalInvestigation = new com.hms.modules.clinical.dto.response.InvestigationItemResponse(
+                UUID.randomUUID(), "CBC", "LAB", "EXTERNAL", null, null, false, "NONE", completedAt);
+        var finalConsultation = new ConsultationResponse(
+                consultationId, visitId, doctorUserId, "Pain", null, null, "Assessment", "Advice",
+                "COMPLETED", completedAt, null, completedAt, completedAt, List.of(finalInvestigation),
+                List.of(), "Advice",
+                new com.hms.modules.clinical.dto.response.ConsultationFollowUpResponse(
+                        true, LocalDate.of(2026, 12, 28), LocalTime.of(9, 0)));
+        when(consultationService.complete(consultationId)).thenReturn(finalConsultation);
         when(appointments.completeFromDoctorWorkflow(appointmentId)).thenReturn(appointment("COMPLETED"));
         var medicine = new ConsultationMedicineRequest(
                 "Medicine", "1 tablet", "1-0-0", 5, "Days", "After food", "With water",
@@ -283,6 +292,17 @@ class DoctorConsultationWorkflowServiceTest {
 
         assertThat(result.consultation().status()).isEqualTo("COMPLETED");
         assertThat(result.consultation().medicines()).hasSize(1);
+        assertThat(result.prescriptionSnapshot()).isNotNull();
+        assertThat(result.prescriptionSnapshot().appointmentId()).isEqualTo(appointmentId);
+        assertThat(result.prescriptionSnapshot().visitId()).isEqualTo(visitId);
+        assertThat(result.prescriptionSnapshot().patientId()).isEqualTo(patientId);
+        assertThat(result.prescriptionSnapshot().branchId()).isEqualTo(branchId);
+        assertThat(result.prescriptionSnapshot().medicines().getFirst().qty())
+                .isEqualByComparingTo("5");
+        assertThat(result.prescriptionSnapshot().investigations()).containsExactly(finalInvestigation);
+        assertThat(result.prescriptionSnapshot().advice()).isEqualTo("Advice");
+        assertThat(result.prescriptionSnapshot().followUp().required()).isTrue();
+        assertThat(result.prescriptionSnapshot().visitDate()).isEqualTo(completedAt);
         ArgumentCaptor<ConsultationRequest> clinicalSnapshot = ArgumentCaptor.forClass(ConsultationRequest.class);
         verify(consultationService).update(eq(consultationId), clinicalSnapshot.capture());
         assertThat(clinicalSnapshot.getValue().advice()).isEqualTo("Advice");

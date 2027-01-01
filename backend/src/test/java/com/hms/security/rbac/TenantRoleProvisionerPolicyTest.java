@@ -67,7 +67,7 @@ class TenantRoleProvisionerPolicyTest {
                                 .contains(
                                                 "OPD_VIEW", "APPOINTMENT_VIEW",
                                                 "CONSULTATION_CREATE", "CONSULTATION_COMPLETE",
-                                                "DOCTOR_CLINICAL_RECORD_VIEW")
+                                                "DOCTOR_CLINICAL_RECORD_VIEW", "LAB_RESULT_VIEW")
                                 .doesNotContain(
                                                 "PATIENT_REFUND_VIEW",
                                                 "PATIENT_REFUND_REQUEST",
@@ -177,6 +177,11 @@ class TenantRoleProvisionerPolicyTest {
                 labOrderCreate.setCode("LAB_ORDER_CREATE");
                 labOrderCreate.setStatus("ACTIVE");
 
+                Permission labResultView = new Permission();
+                labResultView.setId(UUID.randomUUID());
+                labResultView.setCode("LAB_RESULT_VIEW");
+                labResultView.setStatus("ACTIVE");
+
                 Permission radiologyOrderCreate = new Permission();
                 radiologyOrderCreate.setId(UUID.randomUUID());
                 radiologyOrderCreate.setCode("RADIOLOGY_ORDER_CREATE");
@@ -190,11 +195,11 @@ class TenantRoleProvisionerPolicyTest {
                 when(rolePermissions.findByRoleId(doctor.getId())).thenReturn(List.of());
                 Set<String> expectedCodes = Set.of(
                                 "OPD_VIEW", "CONSULTATION_CREATE", "CONSULTATION_COMPLETE",
-                                "LAB_ORDER_CREATE", "RADIOLOGY_ORDER_CREATE",
+                                        "LAB_ORDER_CREATE", "LAB_RESULT_VIEW", "RADIOLOGY_ORDER_CREATE",
                                 "DOCTOR_CLINICAL_RECORD_VIEW");
                 when(permissions.findByCodeIn(expectedCodes)).thenReturn(List.of(
                                 opdView, consultationCreate, consultationComplete,
-                                labOrderCreate, radiologyOrderCreate, clinicalRecordView));
+                                        labOrderCreate, labResultView, radiologyOrderCreate, clinicalRecordView));
 
                 TenantRoleProvisioner provisioner = new TenantRoleProvisioner(
                                 roles, permissions, rolePermissions, mock(UserRoleRepository.class),
@@ -211,6 +216,7 @@ class TenantRoleProvisionerPolicyTest {
                                 .containsExactlyInAnyOrder(
                                                 opdView.getId(), consultationCreate.getId(),
                                                 consultationComplete.getId(), labOrderCreate.getId(),
-                                                radiologyOrderCreate.getId(), clinicalRecordView.getId());
+                                                labResultView.getId(), radiologyOrderCreate.getId(),
+                                                clinicalRecordView.getId());
         }
 }

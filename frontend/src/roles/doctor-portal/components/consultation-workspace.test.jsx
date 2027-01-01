@@ -125,6 +125,21 @@ describe('ConsultationWorkspace care templates', () => {
     expect(screen.getByRole('button', { name: 'Continue' })).toBeDisabled();
   });
 
+  it('removes duplicated complaint labels from the review summary', async () => {
+    mocks.fetchDoctorConsultation.mockResolvedValue({
+      appointment: { id: 'appointment-1' },
+      consultation: {
+        id: 'consultation-1',
+        status: 'DRAFT',
+        chiefComplaint: 'Chief complaint: C/o: headache',
+      },
+    });
+    render(<ConsultationWorkspace embedded appointmentId="appointment-1" />);
+    await screen.findByText('Consultation draft');
+    fireEvent.click(screen.getByRole('button', { name: /Review/ }));
+    expect(await screen.findByText('Chief complaint: headache')).toBeInTheDocument();
+  });
+
   it('shows the request error and disables save and continue when the workspace cannot load', async () => {
     mocks.fetchDoctorConsultation.mockRejectedValue(
       Object.assign(new Error('Appointment not found.'), { status: 404 }),
@@ -409,6 +424,34 @@ describe('ConsultationWorkspace care templates', () => {
         investigations: [investigation],
       },
     };
+    const completedWorkspace = {
+      ...workspace,
+      appointment: { id: 'appointment-1', status: 'COMPLETED' },
+      consultation: {
+        ...workspace.consultation,
+        status: 'COMPLETED',
+        completedAt: '2027-01-03T08:30:00Z',
+      },
+      prescriptionSnapshot: {
+        appointmentId: 'appointment-1',
+        visitId: 'visit-1',
+        patientId: 'patient-1',
+        branchId: 'branch-1',
+        medicines: [{
+          name: 'Server medicine',
+          dose: '1 tablet',
+          frequency: '1-0-0',
+          duration: 4,
+          durationUnit: 'Days',
+          foodTiming: 'After food',
+          qty: 6,
+        }],
+        investigations: [investigation],
+        advice: 'Server advice',
+        followUp: { required: true, date: '2027-01-04', time: '09:15:00' },
+        visitDate: '2027-01-03T08:30:00Z',
+      },
+    };
     sessionStorage.setItem('doctor.consultation-draft.appointment-1', JSON.stringify({
       medicines: [{ name: 'Stale medicine' }],
       chiefComplaint: 'Stale complaint',
@@ -419,7 +462,7 @@ describe('ConsultationWorkspace care templates', () => {
     }));
     mocks.fetchDoctorConsultation.mockResolvedValue(workspace);
     mocks.saveDoctorConsultationDraft.mockResolvedValue(workspace);
-    mocks.completeDoctorConsultation.mockResolvedValue(workspace);
+    mocks.completeDoctorConsultation.mockResolvedValue(completedWorkspace);
     render(
       <ConsultationWorkspace
         embedded
@@ -472,6 +515,12 @@ describe('ConsultationWorkspace care templates', () => {
       expectedPayload,
     );
     expect(mocks.completeDoctorConsultation).toHaveBeenCalledTimes(1);
+    const preview = await screen.findByRole('dialog', { name: 'Prescription' });
+    expect(await within(preview).findByText('Server medicine')).toBeInTheDocument();
+    expect(preview.querySelector('.pdf-rx-entry-qty')).toHaveTextContent('6');
+    expect(preview).toHaveTextContent('03 Jan 2027');
+    expect(screen.getByRole('button', { name: 'Download PDF' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Close / Back to Appointments' })).toBeInTheDocument();
   });
 
   it('previews sidebar templates and applies the default selection', () => {

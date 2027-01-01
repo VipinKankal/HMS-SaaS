@@ -34,6 +34,12 @@ export function sanitizeClinicalNoteHtml(value) {
   return template.innerHTML;
 }
 
+export function clinicalNotePlainText(value) {
+  const template = document.createElement('template');
+  template.innerHTML = sanitizeClinicalNoteHtml(value);
+  return template.content.textContent.trim();
+}
+
 function getEditorHtml(editor) {
   if (!editor || editor.isDestroyed || !editor.view) return null;
   try {

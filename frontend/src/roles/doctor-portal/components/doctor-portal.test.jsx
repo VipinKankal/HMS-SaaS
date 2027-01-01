@@ -1,5 +1,6 @@
 import '@testing-library/jest-dom/vitest';
 
+import { useState } from 'react';
 import { it, vi, expect, describe, afterEach, beforeEach } from 'vitest';
 import { Route, Routes, useLocation, useNavigate, MemoryRouter } from 'react-router-dom';
 import { render, screen, within, cleanup, waitFor, fireEvent } from '@testing-library/react';
@@ -38,18 +39,39 @@ vi.mock('../services/doctorPortalApi', async (importOriginal) => ({
   recordDoctorDiagnosticView: mocks.recordDoctorDiagnosticView,
 }));
 vi.mock('../services/doctorCareTemplateApi', () => mocks);
-vi.mock('./patient-profile', () => ({ default: () => null }));
-vi.mock('./consultation-workspace', () => ({
-  default: ({ appointmentId, patient, onCompleted }) => (
+vi.mock('./patient-profile', () => ({
+  default: ({ patient }) => (
     <div>
-      Consultation appointment: {appointmentId}
-      <span>Consultation patient: {patient?.name || 'none'}</span>
-      <button onClick={() => onCompleted?.({ appointment: { id: appointmentId } })}>
-        Complete mocked consultation
-      </button>
+      <h1>Patient history</h1>
+      <span>History patient: {patient?.name || 'none'}</span>
     </div>
   ),
 }));
+vi.mock('./consultation-workspace', () => {
+  function MockConsultationWorkspace({ appointmentId, patient, onCompleted, onNavigate }) {
+    const [completed, setCompleted] = useState(false);
+    return (
+      <div>
+        Consultation appointment: {appointmentId}
+        <span>Consultation patient: {patient?.name || 'none'}</span>
+        <button onClick={() => {
+          onCompleted?.({ appointment: { id: appointmentId } });
+          setCompleted(true);
+        }}>
+          Complete mocked consultation
+        </button>
+        {completed && (
+          <div role="dialog" aria-label="Prescription">
+            <button onClick={() => onNavigate?.('Appointments')}>
+              Close / Back to Appointments
+            </button>
+          </div>
+        )}
+      </div>
+    );
+  }
+  return { default: MockConsultationWorkspace };
+});
 
 function CurrentPath() {
   const { pathname, search } = useLocation();
@@ -191,14 +213,24 @@ describe('DoctorPortal route state', () => {
     );
   });
 
-  it('shows completion confirmation after navigating back to refreshed appointments', async () => {
+  it('keeps the completed consultation preview open before returning to refreshed appointments', async () => {
+    mocks.fetchDoctorAppointmentsPage.mockResolvedValue(serverPage([{
+      ...makeAppointments(1)[0],
+      status: 'Completed',
+      rawStatus: 'COMPLETED',
+    }]));
     renderPortal('/doctor/consultations?appointmentId=appointment-1');
 
     fireEvent.click(await screen.findByRole('button', { name: 'Complete mocked consultation' }));
 
-    expect(await screen.findByText('Consultation completed and saved.')).toBeInTheDocument();
+    expect(await screen.findByRole('dialog', { name: 'Prescription' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Current path')).toHaveTextContent(
+      '/doctor/consultations?appointmentId=appointment-1',
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Close / Back to Appointments' }));
     expect(screen.getByLabelText('Current path')).toHaveTextContent('/doctor/appointments');
     expect(await screen.findByText('Completed')).toBeInTheDocument();
+    expect(mocks.fetchDoctorAppointmentsPage).toHaveBeenCalled();
   });
 
   it('updates the URL when navigating to another doctor workspace section', async () => {
@@ -244,6 +276,31 @@ describe('DoctorPortal route state', () => {
       );
     });
     expect(await screen.findByText('Consultation appointment: appointment-2')).toBeInTheDocument();
+  });
+
+  it('labels an in-consultation appointment as resume', async () => {
+    const appointment = {
+      ...makeAppointments(1)[0],
+      status: 'In Consultation',
+      rawStatus: 'IN_CONSULTATION',
+    };
+    mocks.fetchDoctorAppointments.mockResolvedValue([appointment]);
+    mocks.fetchDoctorAppointmentsPage.mockResolvedValue(serverPage([appointment]));
+    mocks.startDoctorConsultation.mockResolvedValue({
+      appointment: { id: appointment.id, status: 'IN_CONSULTATION' },
+      consultation: { id: 'consultation-1', status: 'DRAFT' },
+    });
+    renderPortal('/doctor/appointments');
+
+    expect(await screen.findByRole('button', { name: 'Resume consultation for Test Patient 1' }))
+      .toHaveTextContent('Resume consultation');
+    fireEvent.click(screen.getByRole('button', { name: 'Resume consultation for Test Patient 1' }));
+    await waitFor(() => {
+      expect(mocks.startDoctorConsultation).toHaveBeenCalledWith(
+        appointment.appointmentId,
+        expect.objectContaining({ signal: expect.any(AbortSignal) }),
+      );
+    });
   });
 
   it('surfaces a forbidden start without navigating to a stale consultation', async () => {
@@ -355,6 +412,27 @@ describe('DoctorPortal route state', () => {
     expect(await screen.findByText('Showing 8–11 of 11 patients · Page 2 of 2'))
       .toBeInTheDocument();
     expect(screen.getAllByRole('row')).toHaveLength(5);
+  });
+
+  it('opens the selected patient history from the patient directory View action', async () => {
+    mocks.fetchDoctorAppointments.mockResolvedValue(makeAppointments(2));
+    renderPortal('/doctor/patients');
+
+    await screen.findByText('Test Patient 1');
+    fireEvent.click(screen.getAllByRole('button', { name: 'View' })[1]);
+
+    expect(await screen.findByRole('heading', { name: 'Patient history' })).toBeInTheDocument();
+    expect(screen.getByText('History patient: Test Patient 2')).toBeInTheDocument();
+    expect(screen.getByLabelText('Current path')).toHaveTextContent('/doctor/patient-history');
+    expect(screen.getByLabelText('Current path')).toHaveTextContent('patientId=patient-2');
+  });
+
+  it('restores the requested patient when loading a patient-history URL directly', async () => {
+    mocks.fetchDoctorAppointments.mockResolvedValue(makeAppointments(2));
+    renderPortal('/doctor/patient-history?patientId=patient-2');
+
+    expect(await screen.findByText('History patient: Test Patient 2')).toBeInTheDocument();
+    expect(screen.getByLabelText('Current path')).toHaveTextContent('patientId=patient-2');
   });
 
   it('shows the report count and page total', async () => {

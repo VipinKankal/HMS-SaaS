@@ -10,6 +10,7 @@ import java.util.UUID;
 
 import com.hms.modules.opd.entity.OpdVisit;
 import com.hms.modules.opd.repository.OpdVisitRepository;
+import com.hms.modules.opd.repository.OpdVisitSpecifications;
 import com.hms.modules.report.dto.request.ReportFilters;
 import com.hms.modules.report.service.ReportDataProvider;
 /**
@@ -32,15 +33,15 @@ public class OpdVisitReportProvider implements ReportDataProvider {
         if (branchId == null) {
             return Page.empty(pageable);
         }
-return opdVisitRepository.search(
+        var criteria = OpdVisitSpecifications.search(
                 organizationId,
                 branchId,
                 ReportFilters.uuid(filters, "patientId"),
                 ReportFilters.uuid(filters, "doctorId"),
                 ReportFilters.text(filters, "status"),
                 ReportFilters.instant(filters, "start"),
-                ReportFilters.instant(filters, "end"),
-                pageable).map(OpdVisitReportProvider::toRow);
+                ReportFilters.instant(filters, "end"));
+        return opdVisitRepository.findAll(criteria, pageable).map(OpdVisitReportProvider::toRow);
     }
 
     private static Map<String, Object> toRow(OpdVisit visit) {

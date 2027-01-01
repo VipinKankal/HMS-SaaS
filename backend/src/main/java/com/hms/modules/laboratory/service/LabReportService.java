@@ -58,8 +58,7 @@ public class LabReportService {
 
     @Transactional(readOnly = true)
     public LabReportResponse getByOrder(UUID labOrderId) {
-        authorizationService.requirePermission("LAB_RESULT_VIEW");
-        LabOrder order = orderService.requireOrder(labOrderId);
+        LabOrder order = orderService.requireResultViewOrder(labOrderId);
         authorizationService.requireOrganizationMatch(order.getOrganizationId());
         return LabReportMapper.toResponse(repository
                 .findFirstByLabOrderIdOrderByCreatedAtDesc(labOrderId)

@@ -4,10 +4,10 @@ import { render, screen, within, cleanup, waitFor, fireEvent } from '@testing-li
 import { IPDDischargeForm } from './IPDDischargeForm';
 import {
   fetchPatientBills,
-  fetchPatientPayments,
-  fetchPatientFinancialSummary,
   fetchPaymentMethods,
+  fetchPatientPayments,
   recordPatientPayment,
+  fetchPatientFinancialSummary,
 } from '../../billing/services/billingApi';
 import {
   fetchBed,

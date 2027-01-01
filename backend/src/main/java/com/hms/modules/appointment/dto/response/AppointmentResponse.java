@@ -51,6 +51,8 @@ public record AppointmentResponse(
         BigDecimal grossCollected,
         BigDecimal totalRefunded,
         BigDecimal netRetained,
-        BigDecimal outstandingBalance
+        BigDecimal outstandingBalance,
+        Instant checkedInAt,
+        boolean autoCheckedIn
 ) {
 }

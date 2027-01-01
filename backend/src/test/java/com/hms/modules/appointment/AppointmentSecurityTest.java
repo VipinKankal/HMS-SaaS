@@ -25,6 +25,8 @@ class AppointmentSecurityTest {
     final JdbcTemplate jdbc = mock(JdbcTemplate.class);
     final DoctorConsultationPricing consultationPricing = mock(DoctorConsultationPricing.class);
     final FollowUpEligibilityService followUpEligibility = mock(FollowUpEligibilityService.class);
+    final com.hms.modules.appointment.service.AppointmentBillingService appointmentBilling =
+            mock(com.hms.modules.appointment.service.AppointmentBillingService.class);
     AppointmentService service;
     final UUID organization = UUID.randomUUID(), branch = UUID.randomUUID(), id = UUID.randomUUID();
     @BeforeEach void displayLookup() {
@@ -39,6 +41,7 @@ class AppointmentSecurityTest {
                 if (type == JdbcTemplate.class) return jdbc;
                 if (type == DoctorConsultationPricing.class) return consultationPricing;
                 if (type == FollowUpEligibilityService.class) return followUpEligibility;
+                if (type == com.hms.modules.appointment.service.AppointmentBillingService.class) return appointmentBilling;
                 return mock(type);
             }).toArray();
             constructor.setAccessible(true);
@@ -127,6 +130,7 @@ class AppointmentSecurityTest {
         assertThat(service.updateStatus(id, "CONFIRMED").status()).isEqualTo("CONFIRMED");
         assertThat(service.updateStatus(id, "CANCELLED").status()).isEqualTo("CANCELLED");
         verify(auth).requirePermission("APPOINTMENT_CANCEL");
+        verify(appointmentBilling).cancelUnpaidAppointmentBill(a);
     }
     @Test void checkInUsesTheCanonicalOpdVisitPathAndDedicatedPermission() {
         Appointment a = appointment("CONFIRMED");

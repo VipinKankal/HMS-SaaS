@@ -157,7 +157,7 @@ describe('DoctorPortal route state', () => {
       reason: 'Checkup',
     }]);
     mocks.fetchDoctorAppointmentsPage.mockImplementation(async ({ page, size }) =>
-      serverPage(await mocks.fetchDoctorAppointments(), page, size));
+      serverPage(await mocks.fetchDoctorAppointments(), page + 1, size));
     mocks.fetchDoctorPatientsPage.mockImplementation(async ({ page, size }) => {
       const appointments = await mocks.fetchDoctorAppointments();
       const patients = appointments.map((item) => ({
@@ -252,6 +252,9 @@ describe('DoctorPortal route state', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Complete mocked consultation' }));
 
     expect(await screen.findByRole('dialog', { name: 'Prescription' })).toBeInTheDocument();
+    await waitFor(() => {
+      expect(mocks.fetchDoctorDashboardSummary).toHaveBeenCalledTimes(2);
+    });
     expect(screen.getByLabelText('Current path')).toHaveTextContent(
       '/doctor/consultations?appointmentId=appointment-1',
     );
@@ -290,9 +293,11 @@ describe('DoctorPortal route state', () => {
     });
     renderPortal('/doctor/appointments');
 
-    fireEvent.click(await screen.findByRole('button', {
+    const startButton = await screen.findByRole('button', {
       name: 'Start consultation for Test Patient 2',
-    }));
+    });
+    const appointmentRequestsBeforeStart = mocks.fetchDoctorAppointments.mock.calls.length;
+    fireEvent.click(startButton);
 
     await waitFor(() => {
       expect(mocks.startDoctorConsultation).toHaveBeenCalledWith(
@@ -302,6 +307,8 @@ describe('DoctorPortal route state', () => {
       expect(screen.getByLabelText('Current path')).toHaveTextContent(
         '/doctor/consultations?appointmentId=appointment-2',
       );
+      expect(mocks.fetchDoctorAppointments.mock.calls.length)
+        .toBeGreaterThan(appointmentRequestsBeforeStart);
     });
     expect(await screen.findByText('Consultation appointment: appointment-2')).toBeInTheDocument();
   });
@@ -347,7 +354,7 @@ describe('DoctorPortal route state', () => {
     expect(screen.queryByText(/Consultation appointment:/)).not.toBeInTheDocument();
   });
 
-  it('does not render a start action for raw NO_SHOW appointments', async () => {
+  it('keeps Start consultation enabled unless an appointment is cancelled or completed', async () => {
     mocks.fetchDoctorAppointments.mockResolvedValue([{
       ...makeAppointments(1)[0],
       rawStatus: 'NO_SHOW',
@@ -356,9 +363,28 @@ describe('DoctorPortal route state', () => {
 
     renderPortal('/doctor/appointments');
 
-    await screen.findByText('APT-001');
-    expect(screen.queryByRole('button', {
+    expect(await screen.findByRole('button', {
       name: 'Start consultation for Test Patient 1',
+    })).toBeEnabled();
+  });
+
+  it('does not render a start action for cancelled or completed appointments', async () => {
+    const appointments = ['CANCELLED', 'COMPLETED'].map((rawStatus, index) => ({
+      ...makeAppointments(1)[0],
+      id: `terminal-${index}`,
+      appointmentId: `terminal-${index}`,
+      appointmentNumber: rawStatus === 'COMPLETED' ? 'APT-COMPLETED' : 'APT-CANCELLED',
+      patientName: `Terminal Patient ${index}`,
+      rawStatus,
+      status: rawStatus === 'COMPLETED' ? 'Completed' : 'Cancelled',
+    }));
+    mocks.fetchDoctorAppointmentsPage.mockResolvedValue(serverPage(appointments));
+
+    renderPortal('/doctor/appointments');
+
+    await screen.findByText('APT-CANCELLED');
+    expect(screen.queryByRole('button', {
+      name: /Start consultation for Terminal Patient/,
     })).not.toBeInTheDocument();
   });
 
@@ -407,6 +433,124 @@ describe('DoctorPortal route state', () => {
     expect(await screen.findByText('Showing 8–11 of 11 appointments · Page 2 of 2'))
       .toBeInTheDocument();
     expect(screen.getAllByRole('row')).toHaveLength(5);
+  });
+
+  it('renders the hospital and branch kicker once on the appointments page', async () => {
+    renderPortal('/doctor/appointments');
+
+    await screen.findByRole('heading', { name: 'Appointments' });
+    expect(screen.getAllByText('General Hospital · East Wing')).toHaveLength(1);
+  });
+
+  it('deduplicates identical hospital and branch branding', async () => {
+    mocks.fetchDoctorProfile.mockResolvedValueOnce({
+      fullName: 'Dr. Aniket Kankal',
+      hospitalName: 'Gajanan Hospital',
+      branchName: 'Gajanan Hospital',
+    });
+    renderPortal('/doctor/dashboard');
+
+    expect(await screen.findAllByText('Gajanan Hospital', { exact: true })).toHaveLength(2);
+    expect(screen.queryByText('Gajanan Hospital · Gajanan Hospital')).not.toBeInTheDocument();
+  });
+
+  it('highlights the newest non-cancelled appointment, using ID as a timestamp tie-breaker', async () => {
+    const appointments = [
+      {
+        ...makeAppointments(1)[0],
+        id: 'appointment-a',
+        appointmentId: 'appointment-a',
+        rawStatus: 'BOOKED',
+        scheduledStartAt: '2026-03-01T10:00:00Z',
+      },
+      {
+        ...makeAppointments(1)[0],
+        id: 'appointment-z',
+        appointmentId: 'appointment-z',
+        appointmentNumber: 'APT-Z',
+        rawStatus: 'CANCELLED',
+        status: 'Cancelled',
+        scheduledStartAt: '2026-03-02T10:00:00Z',
+      },
+      {
+        ...makeAppointments(1)[0],
+        id: 'appointment-b',
+        appointmentId: 'appointment-b',
+        appointmentNumber: 'APT-B',
+        rawStatus: 'WAITING',
+        scheduledStartAt: '2026-03-01T10:00:00Z',
+      },
+    ];
+    mocks.fetchDoctorAppointmentsPage.mockResolvedValue(serverPage(appointments));
+
+    renderPortal('/doctor/appointments');
+
+    const row = (await screen.findByText('APT-B')).closest('tr');
+    expect(within(row).getByText('Recent')).toBeInTheDocument();
+    expect(row).toHaveClass('portal-recent-appointment');
+    expect(screen.queryByText('Recent', { selector: 'td' })).not.toBeInTheDocument();
+  });
+
+  it('sends appointment filter and search to the server and resets its page to zero', async () => {
+    mocks.fetchDoctorAppointmentsPage.mockResolvedValue({
+      ...serverPage(makeAppointments(1)),
+      page: 1,
+      totalElements: 8,
+      totalPages: 2,
+      content: makeAppointments(1),
+    });
+    renderPortal('/doctor/appointments');
+    await screen.findByText('APT-001');
+    fireEvent.click(screen.getByRole('button', { name: 'Go to page 2' }));
+    await waitFor(() => {
+      expect(mocks.fetchDoctorAppointmentsPage).toHaveBeenLastCalledWith(
+        expect.objectContaining({ page: 1 }),
+      );
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Follow-up' }));
+    await waitFor(() => {
+      expect(mocks.fetchDoctorAppointmentsPage).toHaveBeenLastCalledWith(
+        expect.objectContaining({ page: 0, type: 'FOLLOW_UP' }),
+      );
+    });
+    fireEvent.change(screen.getByPlaceholderText('Search patient or reason'), {
+      target: { value: 'headache' },
+    });
+    await waitFor(() => {
+      expect(mocks.fetchDoctorAppointmentsPage).toHaveBeenLastCalledWith(
+        expect.objectContaining({ page: 0, type: 'FOLLOW_UP', query: 'headache' }),
+      );
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Consultation' }));
+    await waitFor(() => {
+      expect(mocks.fetchDoctorAppointmentsPage).toHaveBeenLastCalledWith(
+        expect.objectContaining({ page: 0, type: 'CONSULTATION' }),
+      );
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Waiting' }));
+    await waitFor(() => {
+      expect(mocks.fetchDoctorAppointmentsPage).toHaveBeenLastCalledWith(
+        expect.objectContaining({ page: 0, status: 'WAITING' }),
+      );
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Completed' }));
+    await waitFor(() => {
+      expect(mocks.fetchDoctorAppointmentsPage).toHaveBeenLastCalledWith(
+        expect.objectContaining({ page: 0, status: 'COMPLETED' }),
+      );
+    });
+  });
+
+  it('offers Reset filters for an empty server result', async () => {
+    mocks.fetchDoctorAppointmentsPage.mockResolvedValue(serverPage([]));
+    renderPortal('/doctor/appointments');
+    await screen.findByText('No appointments match your filters.');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Reset filters' }));
+
+    expect(screen.getByRole('button', { name: 'All' })).toHaveClass('selected');
+    expect(screen.getByPlaceholderText('Search patient or reason')).toHaveValue('');
   });
 
   it('uses the paginated appointment patient instead of another patient in the local list', async () => {

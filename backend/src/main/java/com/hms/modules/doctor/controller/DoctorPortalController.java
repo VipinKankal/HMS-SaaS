@@ -42,11 +42,13 @@ public class DoctorPortalController {
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "7") int size,
             @RequestParam(required = false) String status,
+            @RequestParam(required = false) String type,
             @RequestParam(required = false) String consultationType,
             @RequestParam(required = false) String q,
             @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
         return ResponseEntity.ok(ApiResponse.success(
-                service.listAppointments(page, size, status, consultationType, q),
+                service.listAppointments(page, size, status,
+                        type == null ? consultationType : type, q),
                 "Doctor appointments retrieved", requestId));
     }
 

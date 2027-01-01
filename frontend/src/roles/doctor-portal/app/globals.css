@@ -1597,6 +1597,9 @@ textarea:focus-visible {
 }
 
 .step-footer {
+  position: sticky;
+  bottom: 0;
+  z-index: 3;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1604,6 +1607,14 @@ textarea:focus-visible {
   margin-top: 16px;
   padding-top: 13px;
   border-top: 1px solid #d9e2e5;
+  background: var(--surface);
+}
+
+.consultation-input-guard {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
 }
 
 .autosave {

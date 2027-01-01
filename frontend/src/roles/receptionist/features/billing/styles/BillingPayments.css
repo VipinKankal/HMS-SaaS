@@ -873,6 +873,11 @@
   background: #e9f5ee;
 }
 
+.billing-status.cancelled {
+  color: #66716b;
+  background: #edf0ee;
+}
+
 .billing-status.partial {
   color: #936420;
   background: #fbf2e1;

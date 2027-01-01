@@ -37,6 +37,7 @@ import ClinicalNoteEditor, { sanitizeClinicalNoteHtml } from './clinical-note-ed
 import { normalizePrescriptionLanguage } from '../../../pdftemplate/prescriptionLocalization'
 import {
   clearConsultationDraft,
+  readConsultationDraft,
   writeConsultationDraft,
 } from '../services/consultationDraftStore'
 import {
@@ -49,13 +50,61 @@ import {
 const PrescriptionPdfDocument = lazy(() => import('../../../pdftemplate/PrescriptionPdfDocument'))
 const steps = ['Assessment', 'Medicines', 'Investigations', 'Advice & follow-up', 'Review']
 const investigationPageSize = 5
-const medicineKey = ({ name, medicineName, dose, frequency }) =>
-  [name || medicineName, dose, frequency].map((value) => (value || '').trim().toLowerCase()).join('|')
+const normalizedValue = (value) => String(value ?? '').trim().replaceAll('_', ' ')
+  .replaceAll(/\s+/g, ' ').toLowerCase()
+const medicineKey = (medicine) => [
+  medicine.name || medicine.medicineName,
+  medicine.dose,
+  medicine.frequency,
+  medicine.duration ?? medicine.durationValue,
+  medicine.unit ?? medicine.durationUnit,
+  medicine.foodTiming,
+  medicine.quantity,
+].map(normalizedValue).join('|')
+const investigationKey = ({ name, modality }) =>
+  `${normalizedValue(modality)}|${normalizedValue(name)}`
+const adviceClauses = (value) => value
+  .split(/\r?\n|;\s*|(?<=[.!?])\s+/)
+  .map((clause) => clause.trim())
+  .filter(Boolean)
+const normalizedAdviceClause = (clause) =>
+  clause.replace(/\s+/g, ' ').replace(/[.!?]+$/, '').toLowerCase()
+const consultationFingerprint = ({
+  chiefComplaint, clinicalExamination, diagnosis, careAdvice, followUp,
+  medicines, investigations,
+}) => JSON.stringify({
+  chiefComplaint,
+  clinicalExamination,
+  diagnosis,
+  careAdvice,
+  followUp,
+  medicines: medicines.map((medicine) => [
+    medicine.name || medicine.medicineName,
+    medicine.dose,
+    medicine.frequency,
+    medicine.duration ?? medicine.durationValue,
+    medicine.unit ?? medicine.durationUnit,
+    medicine.foodTiming,
+    medicine.quantity,
+    medicine.notes,
+  ]),
+  investigations: investigations.map((item) => [
+    item.name, item.modality, item.source, item.catalogItemId, item.notes, item.catalogRequested,
+  ]),
+})
 const mergeInstructions = (current, incoming) => {
   const existing = current.trim()
   const added = incoming.trim()
-  if (!added || existing.includes(added)) return existing
-  return existing ? `${existing}\n\n${added}` : added
+  if (!added) return existing
+  const existingClauses = new Set(adviceClauses(existing).map(normalizedAdviceClause))
+  const newClauses = adviceClauses(added).filter((clause) => {
+    const key = normalizedAdviceClause(clause)
+    if (existingClauses.has(key)) return false
+    existingClauses.add(key)
+    return true
+  })
+  if (!newClauses.length) return existing
+  return existing ? `${existing}\n\n${newClauses.join('\n')}` : newClauses.join('\n')
 }
 const toWorkspaceInvestigation = (item) => ({
   tempId: item.tempId || item.id || crypto.randomUUID(),
@@ -73,6 +122,13 @@ const investigationSourceLabel = (source) => ({
   EXTERNAL: 'External',
   CUSTOM: 'Custom',
 })[source] || source
+const appointmentCheckInLabel = (appointment) => {
+  if (appointment?.autoCheckedIn) return 'Checked in (auto)'
+  if (appointment?.checkedInAt || [
+    'CHECKED_IN', 'WAITING', 'IN_CONSULTATION', 'IN_PROGRESS',
+  ].includes(appointment?.status)) return 'Checked in'
+  return 'Not checked in'
+}
 function cleanComplaint(value) {
   let complaint = String(value || '').trim()
   const label = /^(?:(?:chief\s+)?complaint|c\/o)\s*[:-]\s*/i
@@ -116,13 +172,6 @@ function Field({
     </label>
   )
 }
-function formatFee(amount, currencyCode = 'INR') {
-  if (amount == null) return '—'
-  return new Intl.NumberFormat('en-IN', {
-    style: 'currency',
-    currency: currencyCode || 'INR',
-  }).format(Number(amount))
-}
 function formatVisitDate(value) {
   if (!value) return '—'
   const date = new Date(value)
@@ -146,9 +195,11 @@ export default function ConsultationWorkspace({
   careTemplates = [],
   embedded = false,
 }) {
+  const hospitalName = doctorProfile?.hospitalName || hospital?.name
+  const branchName = doctorProfile?.branchName || hospital?.branchName
   const tenantBranding = [
-    doctorProfile?.hospitalName || hospital?.name,
-    doctorProfile?.branchName || hospital?.branchName,
+    hospitalName,
+    branchName && branchName !== hospitalName ? branchName : null,
   ].filter(Boolean).join(' · ') || 'Doctor Portal'
   const [step, setStep] = useState(0)
   const [query, setQuery] = useState('')
@@ -179,6 +230,7 @@ export default function ConsultationWorkspace({
   const [customInvestigationSource, setCustomInvestigationSource] = useState('EXTERNAL')
   const [customInvestigationNotes, setCustomInvestigationNotes] = useState('')
   const [customCatalogRequested, setCustomCatalogRequested] = useState(false)
+  const [customInvestigationError, setCustomInvestigationError] = useState('')
   const [followUpDate, setFollowUpDate] = useState('')
   const [followUpTime, setFollowUpTime] = useState('')
   const [followUpRequired, setFollowUpRequired] = useState(false)
@@ -198,6 +250,7 @@ export default function ConsultationWorkspace({
   const draftReadyRef = useRef('')
   const [savingDraft, setSavingDraft] = useState(false)
   const [completingVisit, setCompletingVisit] = useState(false)
+  const persistedDraftRef = useRef(null)
   const [workflowError, setWorkflowError] = useState('')
   const [workflowMessage, setWorkflowMessage] = useState('')
   useEffect(() => {
@@ -273,6 +326,8 @@ export default function ConsultationWorkspace({
     setStep(nextStep)
   }
   const applyCareTemplate = useCallback((template, selectedMedicines = template.medicines || []) => {
+    if (!appointmentId || !savedConsultation?.id
+        || !['DRAFT', 'IN_PROGRESS'].includes(savedConsultation.status)) return
     const durationUnits = { DAYS: 'Days', WEEKS: 'Weeks', MONTHS: 'Months' }
     const foodTimings = {
       BEFORE_FOOD: 'Before food',
@@ -324,7 +379,7 @@ export default function ConsultationWorkspace({
         : `${summary}.`)
     }
     setSelectedTemplate(null)
-  }, [medicines, notify])
+  }, [appointmentId, medicines, notify, savedConsultation])
   useEffect(() => {
     setWorkspaceAppointment(appointment ?? null)
   }, [appointment])
@@ -374,6 +429,7 @@ export default function ConsultationWorkspace({
   }, [catalogPage, investigationModalityFilter, catalogSearchRefresh, investigationQuery, step])
 
   const addCatalogInvestigation = (catalogItem) => {
+    if (!hasEditableConsultation) return
     setInvestigations((current) => {
       if (current.some((item) => item.catalogItemId === catalogItem.id)) return current
       return [...current, toWorkspaceInvestigation({
@@ -392,12 +448,19 @@ export default function ConsultationWorkspace({
     setCustomInvestigationSource('EXTERNAL')
     setCustomInvestigationNotes('')
     setCustomCatalogRequested(false)
+    setCustomInvestigationError('')
     setCustomInvestigationOpen(true)
   }
 
   const addCustomInvestigation = () => {
+    if (!hasEditableConsultation) return
     const name = customInvestigationName.trim()
     if (!name) return
+    if (investigations.some((item) =>
+      investigationKey(item) === investigationKey({ name, modality: customInvestigationModality }))) {
+      setCustomInvestigationError('This investigation is already selected.')
+      return
+    }
     setInvestigations((current) => [...current, {
       tempId: crypto.randomUUID(),
       catalogItemId: null,
@@ -408,6 +471,7 @@ export default function ConsultationWorkspace({
       catalogRequested: customCatalogRequested,
       catalogRequestStatus: customCatalogRequested ? 'PENDING' : 'NONE',
     }])
+    setCustomInvestigationError('')
     setInvestigationQuery('')
     setCustomInvestigationOpen(false)
   }
@@ -430,6 +494,7 @@ export default function ConsultationWorkspace({
       setFollowUpDate('')
       setFollowUpTime('')
       setFollowUpRequired(false)
+      persistedDraftRef.current = null
       draftReadyRef.current = ''
       setDraftHydratedFor('')
       return undefined
@@ -453,6 +518,7 @@ export default function ConsultationWorkspace({
     setSavedConsultation(null)
     setWorkflowError('')
     setWorkflowMessage('')
+    persistedDraftRef.current = null
     draftReadyRef.current = ''
     setDraftHydratedFor('')
     fetchDoctorConsultation(appointmentId, { signal: controller.signal })
@@ -466,8 +532,7 @@ export default function ConsultationWorkspace({
         const consultation = workspace.consultation?.id ? workspace.consultation : null
         setSavedConsultation(consultation)
         setCompletedVisitDate(workspace.prescriptionSnapshot?.visitDate || consultation?.completedAt || '')
-        clearConsultationDraft(appointmentId)
-        setMedicines((consultation?.medicines || []).map((medicine) => ({
+        const serverMedicines = (consultation?.medicines || []).map((medicine) => ({
           ...medicine,
           id: medicine.id || crypto.randomUUID(),
           duration: medicine.duration == null ? '' : String(medicine.duration),
@@ -475,18 +540,52 @@ export default function ConsultationWorkspace({
           foodTiming: medicine.foodTiming || '',
           quantity: medicine.quantity == null ? '' : String(medicine.quantity),
           notes: medicine.notes || '',
-        })))
-        setInvestigations((consultation?.investigations || []).map(toWorkspaceInvestigation))
+        }))
+        const serverInvestigations = (consultation?.investigations || [])
+          .map(toWorkspaceInvestigation)
+        const serverDraft = {
+          chiefComplaint: consultation?.chiefComplaint ?? '',
+          clinicalExamination: sanitizeClinicalNoteHtml(consultation?.examinationNotes ?? ''),
+          diagnosis: consultation?.assessment ?? '',
+          careAdvice: consultation?.advice ?? consultation?.plan ?? '',
+          followUp: {
+            required: Boolean(consultation?.followUp?.required),
+            date: consultation?.followUp?.date || '',
+            time: consultation?.followUp?.time || '',
+          },
+          medicines: serverMedicines,
+          investigations: serverInvestigations,
+        }
+        persistedDraftRef.current = consultation
+          ? consultationFingerprint(serverDraft)
+          : null
+        const localDraft = consultation
+            && ['DRAFT', 'IN_PROGRESS'].includes(consultation.status)
+          ? readConsultationDraft(appointmentId)
+          : null
+        const recoveredDraft = localDraft
+          ? {
+              ...serverDraft,
+              ...localDraft,
+              clinicalExamination: sanitizeClinicalNoteHtml(
+                localDraft.clinicalExamination ?? serverDraft.clinicalExamination,
+              ),
+              followUp: { ...serverDraft.followUp, ...localDraft.followUp },
+              medicines: localDraft.medicines,
+              investigations: (localDraft.investigations || serverInvestigations)
+                .map(toWorkspaceInvestigation),
+            }
+          : serverDraft
+        setMedicines(recoveredDraft.medicines)
+        setInvestigations(recoveredDraft.investigations)
         if (consultation) {
-          setChiefComplaint(consultation.chiefComplaint ?? '')
-          setClinicalExamination(sanitizeClinicalNoteHtml(
-            consultation.examinationNotes ?? '',
-          ))
-          setDiagnosis(consultation.assessment ?? '')
-          setCareAdvice(consultation.advice ?? consultation.plan ?? '')
-          setFollowUpRequired(Boolean(consultation.followUp?.required))
-          setFollowUpDate(consultation.followUp?.date || '')
-          setFollowUpTime(consultation.followUp?.time || '')
+          setChiefComplaint(recoveredDraft.chiefComplaint ?? serverDraft.chiefComplaint)
+          setClinicalExamination(recoveredDraft.clinicalExamination)
+          setDiagnosis(recoveredDraft.assessment ?? serverDraft.diagnosis)
+          setCareAdvice(recoveredDraft.careAdvice)
+          setFollowUpRequired(Boolean(recoveredDraft.followUp.required))
+          setFollowUpDate(recoveredDraft.followUp.date || '')
+          setFollowUpTime(recoveredDraft.followUp.time || '')
         }
         draftReadyRef.current = appointmentId
         setDraftHydratedFor(appointmentId)
@@ -505,7 +604,8 @@ export default function ConsultationWorkspace({
   }, [appointmentId])
 
   useEffect(() => {
-    if (!appointmentId || draftReadyRef.current !== appointmentId || draftHydratedFor !== appointmentId) return
+    if (!appointmentId || draftReadyRef.current !== appointmentId || draftHydratedFor !== appointmentId
+        || !['DRAFT', 'IN_PROGRESS'].includes(savedConsultation?.status)) return
     writeConsultationDraft(appointmentId, {
       medicines,
       chiefComplaint,
@@ -520,7 +620,8 @@ export default function ConsultationWorkspace({
       investigations,
     })
   }, [appointmentId, careAdvice, chiefComplaint, clinicalExamination, diagnosis,
-    draftHydratedFor, followUpDate, followUpRequired, followUpTime, investigations, medicines])
+    draftHydratedFor, followUpDate, followUpRequired, followUpTime, investigations, medicines,
+    savedConsultation?.status])
 
   const draftRequest = () => ({
     doctorId: savedConsultation?.doctorId || workspaceAppointment?.doctorId,
@@ -564,14 +665,17 @@ export default function ConsultationWorkspace({
       return
     }
     if (savedConsultation.status === 'COMPLETED') return
+    const request = draftRequest()
+    const submittedFingerprint = consultationFingerprint(currentDraft)
     setSavingDraft(true)
     setWorkflowError('')
     setWorkflowMessage('')
     try {
-      const workspace = await saveDoctorConsultationDraft(appointmentId, draftRequest())
+      const workspace = await saveDoctorConsultationDraft(appointmentId, request)
       setSavedConsultation(workspace.consultation)
       setWorkspaceAppointment(workspace.appointment)
       clearConsultationDraft(appointmentId)
+      persistedDraftRef.current = submittedFingerprint
       setWorkflowMessage('Clinical draft saved.')
     } catch (error) {
       setWorkflowError(error.message || 'Clinical draft could not be saved.')
@@ -586,11 +690,13 @@ export default function ConsultationWorkspace({
       return
     }
     if (savedConsultation.status === 'COMPLETED') return
+    const request = draftRequest()
+    const submittedFingerprint = consultationFingerprint(currentDraft)
     setCompletingVisit(true)
     setWorkflowError('')
     setWorkflowMessage('')
     try {
-      const completed = await completeDoctorConsultation(appointmentId, draftRequest())
+      const completed = await completeDoctorConsultation(appointmentId, request)
       const finalConsultation = completed.consultation
       const snapshot = completed.prescriptionSnapshot
       setSavedConsultation(finalConsultation)
@@ -617,6 +723,7 @@ export default function ConsultationWorkspace({
         })))
       }
       clearConsultationDraft(appointmentId)
+      persistedDraftRef.current = submittedFingerprint
       setWorkflowMessage('Consultation completed and saved.')
       setPrescriptionPreviewOpen(true)
       onCompleted?.(completed)
@@ -627,6 +734,8 @@ export default function ConsultationWorkspace({
     }
   }
   const cancelConsultation = () => {
+    if (isDirty && !window.confirm('Discard unsaved consultation changes?')) return
+    if (isDirty) clearConsultationDraft(appointmentId)
     onNavigate?.('Appointments')
   }
   const closePrescriptionPreview = () => {
@@ -639,8 +748,25 @@ export default function ConsultationWorkspace({
     && Boolean(savedConsultation?.id)
     && ['DRAFT', 'IN_PROGRESS'].includes(savedConsultation.status)
   const clinicalReadOnly = consultationLoading
-    || (Boolean(appointmentId) && !hasEditableConsultation)
+    || !hasEditableConsultation
+    || savingDraft
+    || completingVisit
     || savedConsultation?.status === 'COMPLETED'
+  const currentDraft = {
+    chiefComplaint,
+    clinicalExamination: sanitizeClinicalNoteHtml(clinicalExamination),
+    diagnosis,
+    careAdvice,
+    followUp: {
+      required: followUpRequired,
+      date: followUpDate,
+      time: followUpTime,
+    },
+    medicines,
+    investigations,
+  }
+  const isDirty = hasEditableConsultation && persistedDraftRef.current !== null
+    && consultationFingerprint(currentDraft) !== persistedDraftRef.current
   const appointmentPatient = workspaceAppointment ? {
     id: workspaceAppointment.patientMrn || workspaceAppointment.patientId || '',
     name: workspaceAppointment.patientName || '',
@@ -910,8 +1036,8 @@ export default function ConsultationWorkspace({
                     : visitType || '—'}</b>
               </span>
               <span>
-                <small>CONSULTATION FEE</small>
-                <b>{formatFee(workspaceAppointment?.consultationFee, workspaceAppointment?.currency)}</b>
+                <small>CHECK-IN</small>
+                <b>{appointmentCheckInLabel(workspaceAppointment)}</b>
               </span>
               <span>
                 <small>LAST VISIT</small>
@@ -960,7 +1086,7 @@ export default function ConsultationWorkspace({
                   <button
                     className="soft-button"
                     type="button"
-                    disabled={completingVisit}
+                    disabled={savingDraft || completingVisit}
                     onClick={cancelConsultation}
                   >
                     Cancel
@@ -998,7 +1124,9 @@ export default function ConsultationWorkspace({
                 </div>
               )}
               <div hidden={step !== 1}>
-                <MedicineForm medicines={medicines} onChange={setMedicines} />
+                <fieldset className="consultation-input-guard" disabled={clinicalReadOnly}>
+                  <MedicineForm medicines={medicines} onChange={setMedicines} />
+                </fieldset>
               </div>
               {step === 2 && (
                 <div className="form-section investigation-section">
@@ -1217,6 +1345,11 @@ export default function ConsultationWorkspace({
                         placeholder="Optional instructions or context"
                         disabled={clinicalReadOnly}
                       />
+                      {customInvestigationError && (
+                        <p className="investigation-search-error" role="alert">
+                          {customInvestigationError}
+                        </p>
+                      )}
                       <label className="check-row catalog-request-check">
                         <input
                           type="checkbox"
@@ -1256,25 +1389,27 @@ export default function ConsultationWorkspace({
                     multiline
                     disabled={clinicalReadOnly}
                   />
-                  <label className="check-row">
-                    <input
-                      type="checkbox"
-                      checked={followUpRequired}
-                      onChange={(event) => setFollowUpRequired(event.target.checked)}
-                    />
-                    <span>
-                      <b>Follow-up required</b>
-                      <small>Choose a return visit for this patient</small>
-                    </span>
-                  </label>
-                  {followUpRequired && (
-                    <FollowUpScheduler
-                      date={followUpDate}
-                      time={followUpTime}
-                      onDateChange={setFollowUpDate}
-                      onTimeChange={setFollowUpTime}
-                    />
-                  )}
+                  <fieldset className="consultation-input-guard" disabled={clinicalReadOnly}>
+                    <label className="check-row">
+                      <input
+                        type="checkbox"
+                        checked={followUpRequired}
+                        onChange={(event) => setFollowUpRequired(event.target.checked)}
+                      />
+                      <span>
+                        <b>Follow-up required</b>
+                        <small>Choose a return visit for this patient</small>
+                      </span>
+                    </label>
+                    {followUpRequired && (
+                      <FollowUpScheduler
+                        date={followUpDate}
+                        time={followUpTime}
+                        onDateChange={setFollowUpDate}
+                        onTimeChange={setFollowUpTime}
+                      />
+                    )}
+                  </fieldset>
                 </div>
               )}
               {step === 4 && (
@@ -1290,6 +1425,17 @@ export default function ConsultationWorkspace({
                       </small>
                     </div>
                   </div>
+                  {medicines.some((medicine) => !String(medicine.quantity ?? '').trim()) && (
+                    <div className="safety-note" role="status">
+                      <ShieldCheck size={16} />
+                      <span>
+                        <b>Prescription quantity needed</b>
+                        <small>
+                          One or more medicines have a blank Qty. Review the prescription before completing this visit.
+                        </small>
+                      </span>
+                    </div>
+                  )}
                   {['Assessment', 'Medicines', 'Investigations', 'Advice & follow-up'].map(
                     (title, index) => (
                       <button className="review-row" key={title} onClick={() => goToStep(index)}>
@@ -1693,6 +1839,7 @@ export default function ConsultationWorkspace({
               </button>
               <button
                 className="primary-button"
+                disabled={!hasEditableConsultation}
                 onClick={() => applyCareTemplate(
                   selectedTemplate,
                   previewMedicines.filter((_, index) => selectedMedicineIndices.includes(index)),

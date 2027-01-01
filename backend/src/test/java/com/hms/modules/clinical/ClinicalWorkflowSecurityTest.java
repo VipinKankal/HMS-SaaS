@@ -9,6 +9,7 @@ import static org.mockito.Mockito.*;
 
 import com.hms.modules.clinical.dto.request.ConsultationRequest;
 import com.hms.modules.clinical.dto.request.ConsultationMedicineRequest;
+import com.hms.modules.clinical.dto.request.InvestigationItemRequest;
 import com.hms.modules.clinical.dto.request.DiagnosisRequest;
 import com.hms.modules.clinical.entity.Consultation;
 import com.hms.modules.clinical.entity.DiagnosisMaster;
@@ -66,6 +67,32 @@ class ClinicalWorkflowSecurityTest {
         doThrow(new AuthorizationException("ACCESS_DENIED", "denied")).when(access).requireVisit(visitId, "OPD_VIEW");
         assertThatThrownBy(() -> service.listByVisit(visitId)).isInstanceOf(AuthorizationException.class);
         verifyNoInteractions(consultations);
+    }
+    @Test void updateRejectsInvestigationNamesDuplicatedAfterCaseAndWhitespaceNormalization() {
+        var repository = mock(ConsultationRepository.class);
+        var jdbc = mock(org.springframework.jdbc.core.JdbcTemplate.class);
+        var visitAccess = mock(ClinicalAccessService.class);
+        var visit = new OpdVisit();
+        visit.setId(visitId);
+        visit.setOrganizationId(UUID.randomUUID());
+        visit.setBranchId(UUID.randomUUID());
+        var consultation = new Consultation();
+        consultation.setId(id);
+        consultation.setOpdVisitId(visitId);
+        consultation.setStatus("DRAFT");
+        when(repository.findForUpdate(id)).thenReturn(Optional.of(consultation));
+        when(visitAccess.requireVisit(visitId, "CONSULTATION_CREATE")).thenReturn(visit);
+        var consultationService = new ConsultationService(repository, visitAccess,
+                mock(com.hms.modules.metering.service.VisitMeteringService.class), jdbc);
+        var request = new ConsultationRequest(UUID.randomUUID(), null, null, null, null, null,
+                "DRAFT", List.of(
+                        new InvestigationItemRequest("Outside MRI", "RADIOLOGY", "EXTERNAL", null, null, false),
+                        new InvestigationItemRequest(" outside   mri ", "RADIOLOGY", "CUSTOM", null, null, false)));
+
+        assertThatThrownBy(() -> consultationService.update(id, request))
+                .isInstanceOf(com.hms.common.exception.BusinessValidationException.class)
+                .hasMessageContaining("Duplicate investigations");
+        verify(repository, never()).save(any());
     }
     @Test void completedPrescriptionCannotBeReactivated() {
         var repository = mock(PrescriptionRepository.class);

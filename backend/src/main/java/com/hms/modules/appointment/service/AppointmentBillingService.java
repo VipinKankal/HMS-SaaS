@@ -222,6 +222,37 @@ public class AppointmentBillingService {
     }
 
     @Transactional
+    public void cancelUnpaidAppointmentBill(Appointment appointment) {
+        var billResult = billRepository.findByAppointmentIdForUpdate(appointment.getId());
+        if (billResult.isEmpty()) return;
+
+        PatientBill bill = billResult.get();
+        if (!appointment.getId().equals(bill.getAppointmentId())
+                || !appointment.getOrganizationId().equals(bill.getOrganizationId())
+                || !appointment.getBranchId().equals(bill.getBranchId())
+                || !appointment.getPatientId().equals(bill.getPatientId())) {
+            throw new ResourceNotFoundException("APPOINTMENT_BILL_NOT_FOUND",
+                    "Appointment billing record not found");
+        }
+        if (!"ISSUED".equalsIgnoreCase(bill.getStatus() == null ? "" : bill.getStatus().trim())
+                || bill.getPaidAmount() == null
+                || bill.getPaidAmount().signum() != 0) {
+            return;
+        }
+
+        bill.setStatus("CANCELLED");
+        bill.setOutstandingAmount(BigDecimal.ZERO);
+        bill.setUpdatedAt(Instant.now());
+        billRepository.saveAndFlush(bill);
+        auditService.record(AuditService.AuditEntry
+                .of("BILLING", "APPOINTMENT_BILL_CANCELLED", "PatientBill", bill.getId())
+                .withPatient(bill.getPatientId())
+                .withOrganization(bill.getOrganizationId())
+                .withBranch(bill.getBranchId())
+                .withSnapshot("ISSUED", "CANCELLED"));
+    }
+
+    @Transactional
     public com.hms.modules.patientbilling.dto.response.PatientPaymentResponse collectPayment(
             UUID appointmentId, PatientPaymentRequest request) {
         authorizationService.requirePermission("PATIENT_PAYMENT_CREATE");

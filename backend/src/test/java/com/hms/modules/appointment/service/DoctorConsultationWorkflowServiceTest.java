@@ -88,6 +88,51 @@ class DoctorConsultationWorkflowServiceTest {
     }
 
     @Test
+    void startAutomaticallyChecksInAnUncheckedAppointmentBeforeCreatingItsVisit() {
+        OpdVisit visit = visit("REGISTERED");
+        when(appointments.get(appointmentId)).thenReturn(appointment("BOOKED"), appointment("IN_CONSULTATION"));
+        when(appointments.autoCheckInFromDoctorWorkflow(appointmentId))
+                .thenReturn(appointment("CHECKED_IN"));
+        when(appointments.startFromDoctorWorkflow(appointmentId, "WAITING"))
+                .thenReturn(appointment("WAITING"));
+        when(appointments.startFromDoctorWorkflow(appointmentId, "IN_CONSULTATION"))
+                .thenReturn(appointment("IN_CONSULTATION"));
+        when(visits.findByAppointmentId(appointmentId))
+                .thenReturn(Optional.empty())
+                .thenReturn(Optional.of(visit))
+                .thenReturn(Optional.of(visit));
+        when(consultations.findByOpdVisitId(visitId)).thenReturn(List.of());
+        when(consultationService.create(eq(visitId), any())).thenReturn(consultation("DRAFT"));
+
+        var result = service.start(appointmentId);
+
+        assertThat(result.appointment().status()).isEqualTo("IN_CONSULTATION");
+        verify(appointments).autoCheckInFromDoctorWorkflow(appointmentId);
+        verify(opdVisits).createCheckedInAppointmentVisit(any());
+        verify(opdVisits).startFromDoctorWorkflow(visitId);
+    }
+
+    @Test
+    void loadingAnUncheckedConsultationAutomaticallyChecksInAndCreatesTheReceptionVisit() {
+        OpdVisit visit = visit("REGISTERED");
+        when(appointments.get(appointmentId))
+                .thenReturn(appointment("BOOKED"), appointment("CHECKED_IN"));
+        when(appointments.autoCheckInFromDoctorWorkflow(appointmentId))
+                .thenReturn(appointment("CHECKED_IN"));
+        when(visits.findByAppointmentId(appointmentId))
+                .thenReturn(Optional.empty())
+                .thenReturn(Optional.of(visit))
+                .thenReturn(Optional.of(visit));
+        when(consultationService.listByVisit(visitId)).thenReturn(List.of());
+
+        var workspace = service.get(appointmentId);
+
+        assertThat(workspace.appointment().status()).isEqualTo("CHECKED_IN");
+        verify(appointments).autoCheckInFromDoctorWorkflow(appointmentId);
+        verify(opdVisits).createCheckedInAppointmentVisit(any());
+    }
+
+    @Test
     void startRequiresConsultationCreatePermissionBeforeAccessingAppointmentData() {
         doThrow(new AuthorizationException("ACCESS_DENIED",
                 "Missing required permission: CONSULTATION_CREATE"))
@@ -103,13 +148,16 @@ class DoctorConsultationWorkflowServiceTest {
     }
 
     @Test
-    void startRejectsNoShowAppointments() {
-        when(appointments.get(appointmentId)).thenReturn(appointment("NO_SHOW"));
+    void startRejectsCancelledAndCompletedAppointmentsWithoutCheckingThemIn() {
+        for (String status : List.of("CANCELLED", "COMPLETED")) {
+            when(appointments.get(appointmentId)).thenReturn(appointment(status));
 
-        assertThatThrownBy(() -> service.start(appointmentId))
-                .isInstanceOf(com.hms.common.exception.BusinessValidationException.class)
-                .hasMessageContaining("cannot be started");
+            assertThatThrownBy(() -> service.start(appointmentId))
+                    .isInstanceOf(com.hms.common.exception.BusinessValidationException.class)
+                    .hasMessageContaining("cannot be started");
+        }
 
+        verify(appointments, never()).autoCheckInFromDoctorWorkflow(appointmentId);
         verifyNoInteractions(visits, consultations, consultationService, opdVisits);
     }
 
@@ -318,12 +366,19 @@ class DoctorConsultationWorkflowServiceTest {
     }
 
     @Test
-    void anotherDoctorsAppointmentIsNotRevealedOrStarted() {
+    void crossTenantBranchOrDoctorAppointmentsAreNotRevealedOrStarted() {
         when(jdbc.queryForList(anyString(),any(Object[].class))).thenReturn(List.of());
 
         assertThatThrownBy(() -> service.start(appointmentId))
                 .isInstanceOf(ResourceNotFoundException.class);
 
+        ArgumentCaptor<String> query = ArgumentCaptor.forClass(String.class);
+        ArgumentCaptor<Object[]> parameters = ArgumentCaptor.forClass(Object[].class);
+        verify(jdbc).queryForList(query.capture(), parameters.capture());
+        assertThat(query.getValue()).contains(
+                "a.organization_id=?", "a.branch_id=?", "d.user_id=?");
+        assertThat(parameters.getValue())
+                .contains(appointmentId, organizationId, branchId, doctorUserId);
         verifyNoInteractions(visits,consultations,consultationService,opdVisits);
         verify(appointments,never()).get(any());
     }
@@ -347,7 +402,7 @@ class DoctorConsultationWorkflowServiceTest {
                 "Doctor","Medicine","Consultation",null,null,null,null,null,null,null,status,
                 UUID.randomUUID(),"NEW",
                 new java.math.BigDecimal("500"),"INR",7,null,true,Instant.now(),"Hospital Visit",
-                null,null,null,null,null,null,null);
+                null,null,null,null,null,null,null,null,false);
     }
 
     private ConsultationResponse consultation(String status) {

@@ -445,6 +445,14 @@
     border-collapse: collapse;
   }
 
+  .patient-registry .patient-records-table-scroll {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+  }
+
   .patient-registry .ledger-table thead tr {
     border-bottom: 1px solid var(--line-soft);
     background: var(--mist);
@@ -708,8 +716,61 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
+  .patient-registry .patient-records-table {
+    table-layout: fixed;
+  }
+
+  .patient-registry .patient-records-table th:nth-child(2),
+  .patient-registry .patient-records-table td:nth-child(2),
+  .patient-registry .patient-records-table th:nth-child(3),
+  .patient-registry .patient-records-table td:nth-child(3),
+  .patient-registry .patient-records-table th:nth-child(4),
+  .patient-registry .patient-records-table td:nth-child(4),
+  .patient-registry .patient-records-table th:nth-child(5),
+  .patient-registry .patient-records-table td:nth-child(5),
+  .patient-registry .patient-records-table th:nth-child(6),
+  .patient-registry .patient-records-table td:nth-child(6) {
+    display: none;
+  }
+
+  .patient-registry .patient-records-table th:first-child,
+  .patient-registry .patient-records-table td:first-child {
+    padding-right: 12px;
+    padding-left: 12px;
+  }
+
+  .patient-registry .patient-records-table td:first-child > div {
+    gap: 8px;
+  }
+
+  .patient-registry .patient-records-table td:first-child p {
+    max-width: 82px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .patient-registry .patient-records-table th:last-child,
+  .patient-registry .patient-records-table td:last-child {
+    width: 88px;
+    padding-right: 8px;
+    padding-left: 2px;
+  }
+
+  .patient-registry .patient-records-pagination {
+    flex-wrap: wrap;
+    padding-right: 1rem;
+    padding-left: 1rem;
+  }
+
+  .patient-registry .patient-records-pagination-controls {
+    min-width: 0;
+    max-width: 100%;
+    flex-wrap: wrap;
+  }
+
   .patient-registry section[aria-label='Patient records'] {
-    overflow-x: auto;
+    min-width: 0;
+    max-width: 100%;
   }
 }
 

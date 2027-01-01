@@ -1070,6 +1070,30 @@ describe('BillingPayments', () => {
     ).not.toBeInTheDocument();
   });
 
+  it('shows cancelled zero-balance invoices as cancelled, not paid', async () => {
+    const bill = {
+      id: 'bill-cancelled',
+      patientId: 'patient-1',
+      patientName: 'Audit Patient',
+      billNumber: 'BL-000054',
+      status: 'CANCELLED',
+      department: 'OPD',
+      grandTotal: 600,
+      paidAmount: 0,
+      outstandingAmount: 0,
+    };
+    fetchPaymentMethods.mockResolvedValue([]);
+    fetchPatientDirectory.mockResolvedValue({ content: [], totalPages: 1 });
+    fetchBillingRecords.mockResolvedValue([bill]);
+    fetchPatientBills.mockResolvedValue([bill]);
+
+    render(<BillingPayments />);
+
+    const invoiceRow = await screen.findByRole('row', { name: /BL-000054.*Audit Patient/ });
+    expect(within(invoiceRow).getByText('Cancelled')).toHaveClass('billing-status', 'cancelled');
+    expect(within(invoiceRow).queryByText('Paid')).not.toBeInTheDocument();
+  });
+
   it('shows ten patient invoices per page and navigates to the remaining invoices', async () => {
     fetchPaymentMethods.mockResolvedValue([]);
     fetchPatientDirectory.mockResolvedValue({ content: [], totalPages: 1 });

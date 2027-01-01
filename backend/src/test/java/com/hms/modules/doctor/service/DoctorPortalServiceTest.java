@@ -71,6 +71,20 @@ class DoctorPortalServiceTest {
     }
 
     @Test
+    void appointmentSearchAndFiltersAreForwardedToTheTenantScopedServerPage() {
+        when(appointments.list(
+                eq(null), eq(null), eq("COMPLETED"), eq(null), eq(null), eq(null),
+                eq(0), eq(7), eq("headache"), eq("CONSULTATION")))
+                .thenReturn(PageResponse.of(List.of(), 0, 7, 0, 0));
+
+        service.listAppointments(0, 7, "COMPLETED", "CONSULTATION", "headache");
+
+        verify(authorization).requireRole("DOCTOR");
+        verify(appointments).list(
+                null, null, "COMPLETED", null, null, null, 0, 7, "headache", "CONSULTATION");
+    }
+
+    @Test
     void patientListUsesTheSharedScopedDoctorProfileResolver() {
         UUID doctorId = java.util.UUID.randomUUID();
         UUID organizationId = java.util.UUID.randomUUID();

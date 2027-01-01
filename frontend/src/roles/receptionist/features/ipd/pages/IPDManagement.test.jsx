@@ -831,6 +831,17 @@ describe('IPDManagement URL and demo persistence', () => {
     expect(getKpiValues(document.body)).toEqual(['0', '0', '0', '0']);
   });
 
+  it('allows the IPD header actions to wrap within the available width', async () => {
+    renderIPDManagement('/ipd-management?ipdSection=census');
+
+    await screen.findByText('No IPD census records were returned by the hospital.');
+
+    const actions = document.querySelector('.ipd-header-actions');
+    expect(actions).toHaveClass('ipd-header-actions--wrap');
+    expect(actions).toContainElement(screen.getByRole('button', { name: 'Discharge' }));
+    expect(actions).toContainElement(screen.getByRole('button', { name: 'Transfer' }));
+  });
+
   it('shows API errors and retries without falling back to demo records', async () => {
     fetchAllBeds
       .mockRejectedValueOnce(new Error('Census API unavailable'))

@@ -182,6 +182,29 @@ describe('AppointmentManagement', () => {
     expect(await screen.findByText('APT-001')).toBeInTheDocument();
   });
 
+  it('requires confirmation before cancelling a checked-in appointment', async () => {
+    mocks.fetchAppointmentList.mockResolvedValueOnce({
+      content: [{
+        id: 'checked-in-appointment',
+        appointmentNumber: 'APT-CHECKED-IN',
+        patientName: 'Asha Verma',
+        status: 'CHECKED_IN',
+      }],
+    });
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    render(<AppointmentManagement />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }));
+
+    expect(confirm).toHaveBeenCalledWith(expect.stringContaining('checked-in appointment'));
+    expect(mocks.cancelAppointment).not.toHaveBeenCalled();
+
+    confirm.mockReturnValue(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+
+    await waitFor(() => expect(mocks.cancelAppointment).toHaveBeenCalledWith('checked-in-appointment'));
+  });
+
   it('keeps appointments visible when branch timezone lookup fails', async () => {
     mocks.fetchAppointmentBookingContext.mockRejectedValueOnce(
       new Error('A request parameter has an invalid format')

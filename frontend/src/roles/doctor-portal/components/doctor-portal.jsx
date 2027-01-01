@@ -277,6 +277,21 @@ function sectionFromPath(pathname) {
     Object.entries(doctorSectionPaths).find(([, path]) => path === sectionPath)?.[0] || 'Dashboard'
   );
 }
+function recentAppointmentId(appointments) {
+  const byRecency = (first, second) => {
+    const firstAt = Date.parse(first.scheduledStartAt || '') || 0;
+    const secondAt = Date.parse(second.scheduledStartAt || '') || 0;
+    return firstAt - secondAt || String(first.id).localeCompare(String(second.id));
+  };
+  const latest = [...appointments].sort(byRecency).at(-1);
+  if (!latest) return null;
+  const latestActive = appointments
+    .filter((item) => !['CANCELLED', 'NO_SHOW'].includes(item.rawStatus)
+      && !['Cancelled'].includes(item.status))
+    .sort(byRecency)
+    .at(-1);
+  return (latestActive || latest).id;
+}
 function Status({ children }) {
   return (
     <span className={`portal-status ${children.toLowerCase().replaceAll(/[^a-z]+/g, '-')}`}>
@@ -351,7 +366,7 @@ function PageHeading({ title, subtitle, action, branding = 'Doctor Portal' }) {
   return (
     <div className="portal-page-heading">
       <div>
-        <p className="portal-kicker">{branding}</p>
+        {branding && <p className="portal-kicker">{branding}</p>}
         <h1>{title}</h1>
         <p>{subtitle}</p>
       </div>
@@ -418,7 +433,7 @@ export default function DoctorPortal() {
   const [favoriteTemplatesOnly, setFavoriteTemplatesOnly] = useState(false);
   const [templatePage, setTemplatePage] = useState(1);
   const [templatePageSize, setTemplatePageSize] = useState(9);
-  const [appointmentPage, setAppointmentPage] = useState(1);
+  const [appointmentPage, setAppointmentPage] = useState(0);
   const [patientPage, setPatientPage] = useState(1);
   const [reportPage, setReportPage] = useState(1);
   const [filter, setFilter] = useState('All');
@@ -452,7 +467,8 @@ export default function DoctorPortal() {
   const portalBranding = [
     doctorProfile?.hospitalName,
     doctorProfile?.branchName,
-  ].filter(Boolean).join(' · ') || 'Doctor Portal';
+  ].filter((value, index, values) => value && values.indexOf(value) === index)
+    .join(' · ') || 'Doctor Portal';
   const branchTimeZone = dashboardSummary?.timeZone || doctorProfile?.timeZone || 'UTC';
   const openDiagnosticReport = async (item) => {
     if (!item.crossDoctor) {
@@ -577,7 +593,7 @@ export default function DoctorPortal() {
       page: appointmentPage,
       size: 7,
       status: filter === 'Waiting' ? 'WAITING' : filter === 'Completed' ? 'COMPLETED' : undefined,
-      consultationType:
+      type:
         filter === 'Follow-up'
           ? 'FOLLOW_UP'
           : filter === 'Consultation'
@@ -729,7 +745,7 @@ export default function DoctorPortal() {
     const appointment = appointments.find((item) => item.appointmentId === storedId);
     if (appointment && ['Completed', 'Cancelled'].includes(appointment.status)) {
       sessionStorage.removeItem(ACTIVE_CONSULTATION_KEY);
-      clearConsultationDraft(storedId);
+      if (appointment.status === 'Completed') clearConsultationDraft(storedId);
     }
     return undefined;
   }, [appointments]);
@@ -817,8 +833,8 @@ export default function DoctorPortal() {
       (filter === 'New Patients' && item.lastVisit.includes('Apr'))
   );
   const appointmentPagination = hasDoctorAuth
-    ? serverPagination(appointmentPageData, appointmentPage)
-    : paginateItems(filteredAppointments, appointmentPage);
+    ? serverPagination(appointmentPageData, appointmentPage + 1)
+    : paginateItems(filteredAppointments, appointmentPage + 1);
   const patientPagination = hasDoctorAuth
     ? serverPagination(patientPageData, patientPage)
     : paginateItems(filteredDirectoryPatients, patientPage);
@@ -865,7 +881,7 @@ export default function DoctorPortal() {
     filteredTemplates.length
   );
   const resetListPages = () => {
-    setAppointmentPage(1);
+    setAppointmentPage(0);
     setPatientPage(1);
     setReportPage(1);
   };
@@ -935,6 +951,9 @@ export default function DoctorPortal() {
             : item
         )
       );
+      setAppointmentPageData(null);
+      setAppointmentRefresh((value) => value + 1);
+      setAppointmentsRevision((value) => value + 1);
       navigate('Consultations', appointment.appointmentId);
       setConsultationPatient(patient);
       setConsultationType(type);
@@ -1227,7 +1246,7 @@ export default function DoctorPortal() {
               <PageHeading
                 title="Appointments"
                 subtitle="View and manage your assigned patient appointments."
-                branding={portalBranding}
+                branding={null}
               />
               {appointmentsLoading && <p role="status">Loading assigned appointments…</p>}
               {appointmentsError && (
@@ -1267,12 +1286,20 @@ export default function DoctorPortal() {
                   onSelect={setSelectedPatient}
                   onStartConsultation={startConsultation}
                   startingAppointmentId={startingAppointmentId}
+                  recentAppointmentId={appointmentPage === 0
+                    ? recentAppointmentId(appointmentPagination.items)
+                    : null}
+                  onResetFilters={() => {
+                    setFilter('All');
+                    setSearch('');
+                    setAppointmentPage(0);
+                  }}
                 />
                 <ListPagination
                   pagination={appointmentPagination}
                   itemLabel="appointments"
                   ariaLabel="Appointment pages"
-                  onChange={setAppointmentPage}
+                  onChange={(page) => setAppointmentPage(page - 1)}
                 />
               </Panel>
             </>
@@ -1881,6 +1908,8 @@ function AppointmentTable({
   onSelect,
   onStartConsultation,
   startingAppointmentId,
+  recentAppointmentId: recentId,
+  onResetFilters,
   compact = false,
 }) {
   return (
@@ -1909,9 +1938,15 @@ function AppointmentTable({
               phone: '',
             };
             return (
-              <tr key={item.id}>
+              <tr
+                key={item.id}
+                className={item.id === recentId ? 'portal-recent-appointment' : ''}
+              >
                 <td>{item.time}</td>
-                <td>{item.appointmentNumber || '—'}</td>
+                <td>
+                  {item.appointmentNumber || '—'}
+                  {item.id === recentId && <span className="portal-recent-badge">Recent</span>}
+                </td>
                 <td>
                   <button className="portal-patient-link" onClick={() => onSelect(current)}>
                     <b>{current.name}</b>
@@ -1938,8 +1973,7 @@ function AppointmentTable({
                 </td>
                 {onStartConsultation && (
                   <td className="portal-appointment-action">
-                    {!['Completed', 'Cancelled'].includes(item.status) &&
-                      !['COMPLETED', 'CANCELLED', 'NO_SHOW'].includes(item.rawStatus) && (
+                    {!['COMPLETED', 'CANCELLED'].includes(item.rawStatus) && (
                         <button
                           className="portal-row-button"
                           onClick={() => onStartConsultation(current, item.type, item)}
@@ -1962,7 +1996,14 @@ function AppointmentTable({
         </tbody>
       </table>
       {appointments.length === 0 && (
-        <div className="portal-empty">No appointments match your search.</div>
+        <div className="portal-empty">
+          <span>No appointments match your filters.</span>
+          {onResetFilters && (
+            <button type="button" className="portal-reset-filters" onClick={onResetFilters}>
+              Reset filters
+            </button>
+          )}
+        </div>
       )}
     </div>
   );

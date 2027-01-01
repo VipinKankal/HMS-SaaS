@@ -21,12 +21,12 @@ describe('investigation PDF data', () => {
       name: 'Outside MRI',
       source: 'EXTERNAL',
       notes: 'Bring prior images',
+      price: 250,
+      currency: 'INR',
     }])).toEqual([{
-      name: 'Outside MRI',
-      source: 'EXTERNAL',
-      notes: 'Bring prior images',
       testName: 'Outside MRI',
       urgency: '(External)',
+      notes: 'Bring prior images',
     }]);
   });
 });

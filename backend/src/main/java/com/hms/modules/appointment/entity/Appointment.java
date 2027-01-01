@@ -81,6 +81,12 @@ public class Appointment {
     @Column(name = "booked_at", nullable = true, columnDefinition = "TIMESTAMPTZ")
     private Instant bookedAt;
 
+    @Column(name = "checked_in_at", nullable = true, columnDefinition = "TIMESTAMPTZ")
+    private Instant checkedInAt;
+
+    @Column(name = "auto_checked_in", nullable = false)
+    private boolean autoCheckedIn;
+
     @Column(name = "created_at", nullable = true, columnDefinition = "TIMESTAMPTZ")
     private Instant createdAt;
 
@@ -161,6 +167,12 @@ public class Appointment {
 
     public Instant getBookedAt() { return bookedAt; }
     public void setBookedAt(Instant bookedAt) { this.bookedAt = bookedAt; }
+
+    public Instant getCheckedInAt() { return checkedInAt; }
+    public void setCheckedInAt(Instant checkedInAt) { this.checkedInAt = checkedInAt; }
+
+    public boolean isAutoCheckedIn() { return autoCheckedIn; }
+    public void setAutoCheckedIn(boolean autoCheckedIn) { this.autoCheckedIn = autoCheckedIn; }
 
     public Instant getCreatedAt() { return createdAt; }
     public void setCreatedAt(Instant createdAt) { this.createdAt = createdAt; }

@@ -164,6 +164,40 @@ describe('ReceptionWorkspace route state', () => {
     );
   });
 
+  it('prefers the filtered patient total for the patient-record dashboard count', async () => {
+    fetchPatientDirectory.mockResolvedValue({
+      content: [{ id: 'patient-one' }],
+      filteredTotalElements: 24,
+      totalCount: 30,
+      totalElements: 1,
+    });
+    renderWorkspace('/receptionist/dashboard');
+
+    await waitFor(() => {
+      const card = screen.getByText('Patient records').closest('.stat-card');
+      expect(within(card).getByText('24')).toBeInTheDocument();
+    });
+    expect(fetchPatientDirectory).toHaveBeenCalledWith({
+      page: 0,
+      size: 1,
+      signal: expect.any(AbortSignal),
+    });
+  });
+
+  it('falls back to totalCount when the filtered patient total is absent', async () => {
+    fetchPatientDirectory.mockResolvedValue({
+      content: [{ id: 'patient-one' }],
+      totalCount: 24,
+      totalElements: 1,
+    });
+    renderWorkspace('/receptionist/dashboard');
+
+    await waitFor(() => {
+      const card = screen.getByText('Patient records').closest('.stat-card');
+      expect(within(card).getByText('24')).toBeInTheDocument();
+    });
+  });
+
   it('shows an unavailable IPD total when the census request fails', async () => {
     fetchAdmissionsPage.mockRejectedValue(new Error('Admissions unavailable'));
     renderWorkspace('/receptionist/dashboard');

@@ -94,7 +94,7 @@ public class OpdVisitService {
             jdbc.execute("select pg_advisory_xact_lock(hashtextextended('opd-appointment:" + request.appointmentId()
                     + "',0))");
             Integer matches = jdbc.queryForObject(
-                    "select count(*) from appointments where id=? and organization_id=? and branch_id=? and patient_id=? and status in ('BOOKED','SCHEDULED','CONFIRMED','CHECKED_IN')",
+                    "select count(*) from appointments where id=? and organization_id=? and branch_id=? and patient_id=? and status in ('BOOKED','SCHEDULED','CONFIRMED','CHECKED_IN','WAITING','IN_CONSULTATION','IN_PROGRESS')",
                     Integer.class, request.appointmentId(), org, branch, request.patientId());
             if (!Integer.valueOf(1).equals(matches))
                 throw new ResourceNotFoundException("APPOINTMENT_NOT_FOUND", "Appointment not found or unavailable");
@@ -121,7 +121,9 @@ public class OpdVisitService {
         entity.setCreatedAt(now);
         entity.setUpdatedAt(now);
         if (request.appointmentId() != null)
-            jdbc.update("update appointments set status='CHECKED_IN', updated_at=now() where id=?",
+            jdbc.update("update appointments set status=case when status in "
+                    + "('WAITING','IN_CONSULTATION','IN_PROGRESS') then status else 'CHECKED_IN' end, "
+                    + "updated_at=now() where id=?",
                     request.appointmentId());
         OpdVisit saved = repository.save(entity);
         audit.record(com.hms.modules.audit.service.AuditService.AuditEntry

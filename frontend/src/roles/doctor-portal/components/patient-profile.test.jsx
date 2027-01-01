@@ -134,7 +134,6 @@ describe('PatientProfile history journey', () => {
     expect(within(screen.getByRole('list', { name: 'Patient visit history' }))
       .queryAllByRole('listitem')).toHaveLength(0);
   });
-
   it('navigates back to appointments when there is no prior browser history', () => {
     render(<PatientProfile patient={patient} />);
     fireEvent.click(screen.getByRole('button', { name: 'Back' }));

@@ -10,6 +10,7 @@ import {
   fetchDoctorPatientsPage,
   fetchDoctorDiagnosticsPage,
   recordDoctorDiagnosticView,
+  fetchDoctorDashboardSummary,
 } from './doctorPortalApi.js';
 
 describe('doctor portal API', () => {
@@ -26,13 +27,39 @@ describe('doctor portal API', () => {
           data: { fullName: 'Dr. Aniket Kankal', department: 'Cardiology' },
         }),
       });
-
       await expect(fetchDoctorProfile()).resolves.toEqual({
         fullName: 'Dr. Aniket Kankal',
         department: 'Cardiology',
       });
       expect(roleApiFetch).toHaveBeenCalledWith('DOCTOR', '/api/v1/me/profile');
     });
+  });
+
+  it('fetches unpaged dashboard totals and branch timezone', async () => {
+    roleApiFetch.mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        success: true,
+        data: {
+          assignedPatients: 12,
+          appointments: 140,
+          pendingConsults: 4,
+          completedToday: 3,
+          timeZone: 'Asia/Kolkata',
+        },
+      }),
+    });
+
+    await expect(fetchDoctorDashboardSummary()).resolves.toMatchObject({
+      appointments: 140,
+      completedToday: 3,
+      timeZone: 'Asia/Kolkata',
+    });
+    expect(roleApiFetch).toHaveBeenCalledWith(
+      'DOCTOR',
+      '/api/v1/doctor/portal/summary',
+      { cache: 'no-store' },
+    );
   });
 
   it('requests the server-paginated assigned patient list', async () => {
@@ -58,36 +85,56 @@ describe('doctor portal API', () => {
     );
   });
 
+  it('sends the selected patient filter to the server page query', async () => {
+    roleApiFetch.mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        success: true,
+        data: { content: [], page: 0, size: 7, totalElements: 0, totalPages: 0 },
+      }),
+    });
+
+    await fetchDoctorPatientsPage({ page: 1, status: 'FOLLOW_UP_DUE' });
+
+    expect(roleApiFetch).toHaveBeenCalledWith(
+      'DOCTOR',
+      '/api/v1/doctor/portal/patients?page=0&size=7&status=FOLLOW_UP_DUE',
+    );
+  });
+
   it('maps patient-grouped diagnostics and sends enum-cased filters', async () => {
     roleApiFetch.mockResolvedValue({
       ok: true,
       json: async () => ({
         success: true,
         data: {
-          content: [{
-            id: 'patient-1',
-            patientId: 'patient-1',
-            patientName: 'Patient One',
-            patientMrn: 'UHID-1',
-            patientAge: 38,
-            patientGender: 'Female',
-            latestTest: 'Complete Blood Count',
-            department: 'PATHOLOGY',
-            latestResult: 'Normal',
-            status: 'Completed',
-            latestReportDate: '2025-04-26T00:00:00Z',
-            recordCount: 4,
-            reportCount: 3,
-            reportId: 'report-1',
-            orderId: 'order-1',
-            orderingDoctorId: 'doctor-2',
-            orderingDoctorName: 'Dr. Other',
-            crossDoctor: true,
-          }],
-          page: 0,
-          size: 7,
-          totalElements: 1,
-          totalPages: 1,
+          resultPermissionGranted: true,
+          page: {
+            content: [{
+              id: 'patient-1',
+              patientId: 'patient-1',
+              patientName: 'Patient One',
+              patientMrn: 'UHID-1',
+              patientAge: 38,
+              patientGender: 'Female',
+              latestTest: 'Complete Blood Count',
+              department: 'PATHOLOGY',
+              latestResult: 'Normal',
+              status: 'Completed',
+              latestReportDate: '2025-04-26T00:00:00Z',
+              recordCount: 4,
+              reportCount: 3,
+              reportId: 'report-1',
+              orderId: 'order-1',
+              orderingDoctorId: 'doctor-2',
+              orderingDoctorName: 'Dr. Other',
+              crossDoctor: true,
+            }],
+            page: 0,
+            size: 7,
+            totalElements: 1,
+            totalPages: 1,
+          },
         },
       }),
     });
@@ -147,12 +194,16 @@ describe('doctor portal API', () => {
       ok: true,
       json: async () => ({
         success: true,
-        data: { content: [], page: 0, size: 7, totalElements: 0, totalPages: 0 },
+        data: {
+          resultPermissionGranted: false,
+          page: { content: [], page: 0, size: 7, totalElements: 0, totalPages: 0 },
+        },
       }),
     });
 
-    await fetchDoctorDiagnosticsPage({ scope: 'ALL_BRANCH' });
+    const result = await fetchDoctorDiagnosticsPage({ scope: 'ALL_BRANCH' });
 
+    expect(result.resultPermissionGranted).toBe(false);
     expect(roleApiFetch).toHaveBeenCalledWith(
       'DOCTOR',
       '/api/v1/doctor/portal/diagnostics?page=0&size=7&scope=ALL_BRANCH',
@@ -166,25 +217,28 @@ describe('doctor portal API', () => {
       json: async () => ({
         success: true,
         data: {
-          content: [{
-            id: 'patient-2',
-            patientId: 'patient-2',
-            patientName: null,
-            patientMrn: null,
-            patientAge: null,
-            patientGender: null,
-            latestTest: null,
-            department: null,
-            latestResult: null,
-            status: null,
-            latestReportDate: null,
-            recordCount: null,
-            reportCount: null,
-          }],
-          page: 0,
-          size: 7,
-          totalElements: 1,
-          totalPages: 1,
+          resultPermissionGranted: true,
+          page: {
+            content: [{
+              id: 'patient-2',
+              patientId: 'patient-2',
+              patientName: null,
+              patientMrn: null,
+              patientAge: null,
+              patientGender: null,
+              latestTest: null,
+              department: null,
+              latestResult: null,
+              status: null,
+              latestReportDate: null,
+              recordCount: null,
+              reportCount: null,
+            }],
+            page: 0,
+            size: 7,
+            totalElements: 1,
+            totalPages: 1,
+          },
         },
       }),
     });
@@ -194,7 +248,7 @@ describe('doctor portal API', () => {
     expect(result.content[0]).toMatchObject({
       name: 'Diagnostic report',
       department: '—',
-      result: 'No result details available.',
+      result: null,
       status: 'Pending',
       date: '—',
       recordCount: 0,

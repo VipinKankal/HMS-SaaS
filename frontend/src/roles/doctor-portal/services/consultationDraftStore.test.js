@@ -56,4 +56,12 @@ describe('consultationDraftStore investigations', () => {
       investigations,
     });
   });
+
+  it('leaves invalid stored drafts untouched for explicit discard instead of clearing on read', () => {
+    const key = 'doctor.consultation-draft.appointment-1';
+    sessionStorage.setItem(key, '{"medicines":"invalid"}');
+
+    expect(readConsultationDraft('appointment-1')).toBeNull();
+    expect(sessionStorage.getItem(key)).toBe('{"medicines":"invalid"}');
+  });
 });

@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
   fetchBillingRecords: vi.fn(),
   fetchPatientDirectory: vi.fn(),
   apiFetch: vi.fn(),
+  hasSessionPermission: vi.fn(),
 }));
 
 vi.mock('../services/billingApi', () => ({
@@ -21,6 +22,7 @@ vi.mock('../../patients/services/patientApi', () => ({
 
 vi.mock('../../../../../services/sessionManager', () => ({
   getSessionManager: () => ({ apiFetch: mocks.apiFetch }),
+  hasSessionPermission: mocks.hasSessionPermission,
 }));
 
 vi.mock('../components/PatientServiceBookingModal', () => ({
@@ -30,6 +32,7 @@ vi.mock('../components/PatientServiceBookingModal', () => ({
 describe('DepartmentBillingPage pagination', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.hasSessionPermission.mockReturnValue(false);
     mocks.fetchBillingRecords.mockResolvedValue(
       ['LABORATORY', 'RADIOLOGY'].flatMap((department) =>
         Array.from({ length: 11 }, (_, index) => ({
@@ -76,5 +79,41 @@ describe('DepartmentBillingPage pagination', () => {
     });
     expect(await screen.findByText('Page 1 of 1')).toBeInTheDocument();
     expect(screen.getByRole('navigation', { name: `${label} invoices pagination` })).toBeInTheDocument();
+  });
+
+  it.each([
+    ['LABORATORY', '/api/v1/lab-reports/order/'],
+    ['RADIOLOGY', '/api/v1/radiology/studies?orderId='],
+  ])('does not request unauthorized %s report details', async (type, detailPath) => {
+    const orderId = 'order-1';
+    const billId = `${type}-bill`;
+    mocks.fetchBillingRecords.mockResolvedValue([{
+      id: billId,
+      patientId: 'patient-1',
+      department: type,
+      issuedAt: '2026-12-10T12:00:00Z',
+      grandTotal: 800,
+    }]);
+    mocks.apiFetch.mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        success: true,
+        data: {
+          content: [{
+            id: orderId,
+            patientBillId: billId,
+            orderNumber: 'LAB-001',
+            accessionNumber: 'RAD-001',
+          }],
+        },
+      }),
+    });
+
+    render(<DepartmentBillingPage type={type} />);
+
+    expect(await screen.findByText(type === 'LABORATORY' ? 'LAB-001' : 'RAD-001'))
+      .toBeInTheDocument();
+    expect(mocks.apiFetch.mock.calls.some(([path]) => path.startsWith(detailPath))).toBe(false);
+    expect(screen.queryByRole('button', { name: /View report or image/ })).not.toBeInTheDocument();
   });
 });

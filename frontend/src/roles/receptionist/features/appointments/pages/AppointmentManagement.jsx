@@ -90,6 +90,13 @@ function canCancel(status) {
   );
 }
 
+function isCheckedInAppointment(appointment) {
+  return Boolean(appointment.checkedInAt)
+    || ['CHECKED_IN', 'WAITING', 'IN_CONSULTATION', 'IN_PROGRESS'].includes(
+      String(appointment.status).toUpperCase()
+    );
+}
+
 function savePdf({ blob, fileName }) {
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement('a');
@@ -215,6 +222,10 @@ export function AppointmentManagement({ onBook, onToast }) {
   }, [page, currentPage]);
 
   async function performAction(appointment, action) {
+    if (action === 'cancel' && isCheckedInAppointment(appointment)
+        && !window.confirm(
+          'Cancel this checked-in appointment? Any fully unpaid consultation invoice will also be cancelled; collected payments are not refunded.',
+        )) return;
     setSubmittingId(appointment.id);
     setError('');
     try {

@@ -12,10 +12,11 @@ export function readConsultationDraft(appointmentId) {
 
   try {
     const draft = JSON.parse(stored);
-    if (!Array.isArray(draft.medicines) || typeof draft.careAdvice !== 'string') {
-      sessionStorage.removeItem(key);
-      return null;
-    }
+    if (!draft || !Array.isArray(draft.medicines) || typeof draft.careAdvice !== 'string'
+        || draft.medicines.some((medicine) => !medicine || typeof medicine !== 'object')
+        || (draft.followUp != null && typeof draft.followUp !== 'object')
+        || (draft.investigations != null && (!Array.isArray(draft.investigations)
+          || draft.investigations.some((item) => !item || typeof item !== 'object')))) return null;
     const restoredDraft = {
       medicines: draft.medicines,
       careAdvice: draft.careAdvice,
@@ -31,7 +32,6 @@ export function readConsultationDraft(appointmentId) {
     }
     return restoredDraft;
   } catch {
-    sessionStorage.removeItem(key);
     return null;
   }
 }

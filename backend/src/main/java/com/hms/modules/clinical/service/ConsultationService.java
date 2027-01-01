@@ -5,6 +5,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.HashSet;
+import java.util.Locale;
+import java.util.Set;
 import java.util.UUID;
 
 import com.hms.modules.clinical.dto.request.ConsultationRequest;
@@ -161,6 +164,7 @@ public class ConsultationService {
 
     private void validateInvestigations(ConsultationRequest request, com.hms.modules.opd.entity.OpdVisit visit) {
         if (request.investigations() == null) return;
+        Set<String> normalizedNames = new HashSet<>();
         for (var item : request.investigations()) {
             if (item == null || item.name() == null || item.name().isBlank()) {
                 throw new com.hms.common.exception.BusinessValidationException(
@@ -171,6 +175,11 @@ public class ConsultationService {
                     || !List.of("IN_HOUSE", "EXTERNAL", "CUSTOM").contains(item.source())) {
                 throw new com.hms.common.exception.BusinessValidationException(
                         "INVESTIGATION_TYPE_INVALID", "Investigation modality or source is invalid");
+            }
+            String normalizedName = item.name().trim().replaceAll("\\s+", " ").toLowerCase(Locale.ROOT);
+            if (!normalizedNames.add(item.modality() + "|" + normalizedName)) {
+                throw new com.hms.common.exception.BusinessValidationException(
+                        "INVESTIGATION_DUPLICATE", "Duplicate investigations are not allowed");
             }
             if ("IN_HOUSE".equals(item.source())) {
                 if (item.catalogItemId() == null) {

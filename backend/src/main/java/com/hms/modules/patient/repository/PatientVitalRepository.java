@@ -12,5 +12,8 @@ public interface PatientVitalRepository extends JpaRepository<PatientVital, UUID
 
     Page<PatientVital> findByPatientId(UUID patientId, Pageable pageable);
 
+    Page<PatientVital> findByPatientIdAndOpdVisitIdIn(
+            UUID patientId, java.util.Collection<UUID> opdVisitIds, Pageable pageable);
+
     Optional<PatientVital> findByIdAndPatientId(UUID id, UUID patientId);
 }

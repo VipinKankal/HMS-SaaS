@@ -43,6 +43,8 @@ function mapAppointment(item) {
     patientAge: item.patientAge,
     patientGender: item.patientGender || 'Not recorded',
     scheduledStartAt: item.scheduledStartAt,
+    checkedInAt: item.checkedInAt,
+    autoCheckedIn: Boolean(item.autoCheckedIn),
     department: item.departmentName,
     time: item.scheduledStartAt
       ? new Date(item.scheduledStartAt).toLocaleTimeString('en-IN', {
@@ -62,6 +64,7 @@ function mapAppointment(item) {
       CHECKED_IN: 'Waiting',
       WAITING: 'Waiting',
       IN_CONSULTATION: 'In Consultation',
+      IN_PROGRESS: 'In Consultation',
       COMPLETED: 'Completed',
       CANCELLED: 'Cancelled',
       NO_SHOW: 'Cancelled',
@@ -84,56 +87,23 @@ export async function fetchDoctorAppointments(options = {}) {
 }
 
 export async function fetchDoctorAppointmentsPage({
-  page = 1,
+  page = 0,
   size = 7,
   status,
-  consultationType,
+  type,
   query,
   signal,
 } = {}) {
-  const params = new URLSearchParams({ page: String(page - 1), size: String(size) });
+  const params = new URLSearchParams({ page: String(page), size: String(size) });
   if (status) params.set('status', status);
-  if (consultationType) params.set('consultationType', consultationType);
+  if (type) params.set('type', type);
   if (query?.trim()) params.set('q', query.trim());
   const path = `/api/v1/doctor/portal/appointments?${params.toString()}`;
-  try {
-    const response = await doctorPortalGet(path, signal ? { signal } : {});
-    const data = await responsePage(response);
-    return {
-      ...data,
-      content: data.content.map(mapAppointment),
-    };
-  } catch (error) {
-    if (error.status !== 404) throw error;
-  }
-
-  const appointments = await fetchDoctorAppointments({ signal });
-  const term = String(query || '').trim().toLowerCase();
-  const filtered = appointments.filter((item) => {
-    if (status === 'WAITING' && item.status !== 'Waiting') return false;
-    if (status === 'COMPLETED' && item.status !== 'Completed') return false;
-    if (consultationType === 'FOLLOW_UP' && item.consultationType !== 'FOLLOW_UP') return false;
-    if (consultationType === 'CONSULTATION' && item.consultationType === 'FOLLOW_UP') return false;
-    if (term) {
-      const searchable = [
-        item.patientName,
-        item.patientMrn,
-        item.patientId,
-        item.appointmentNumber,
-        item.reason,
-      ].filter(Boolean).join(' ').toLowerCase();
-      if (!searchable.includes(term)) return false;
-    }
-    return true;
-  });
-  const pageIndex = Math.max(0, page - 1);
-  const content = filtered.slice(pageIndex * size, (pageIndex + 1) * size);
+  const response = await doctorPortalGet(path, signal ? { signal } : {});
+  const data = await responsePage(response);
   return {
-    content,
-    page: pageIndex,
-    size,
-    totalElements: filtered.length,
-    totalPages: Math.max(1, Math.ceil(filtered.length / size)),
+    ...data,
+    content: data.content.map(mapAppointment),
   };
 }
 

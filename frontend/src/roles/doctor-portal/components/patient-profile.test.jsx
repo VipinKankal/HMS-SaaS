@@ -134,7 +134,6 @@ describe('PatientProfile history journey', () => {
     expect(within(screen.getByRole('list', { name: 'Patient visit history' }))
       .queryAllByRole('listitem')).toHaveLength(0);
   });
-
   it('navigates back to appointments when there is no prior browser history', () => {
     render(<PatientProfile patient={patient} />);
     fireEvent.click(screen.getByRole('button', { name: 'Back' }));
@@ -176,6 +175,25 @@ describe('PatientProfile history journey', () => {
       .not.toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Visit date: 28 Apr 2025' })).toBeInTheDocument();
     expect(newConsultationRow).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('starts consultation for the selected latest history visit appointment', async () => {
+    const onStartConsultation = vi.fn();
+    mocks.fetchDoctorPatientHistory.mockResolvedValue({
+      visits: [
+        visit('older', '2025-04-26T10:30:00Z', 'Older visit'),
+        visit('latest', '2025-04-28T10:30:00Z', 'Latest visit'),
+      ],
+      labReportsError: '',
+    });
+    render(
+      <PatientProfile patient={patient} onStartConsultation={onStartConsultation} />,
+    );
+
+    await screen.findByRole('heading', { name: 'Visit date: 28 Apr 2025' });
+    fireEvent.click(screen.getByRole('button', { name: 'Start consultation' }));
+
+    expect(onStartConsultation).toHaveBeenCalledWith('appointment-latest');
   });
 
   it('removes a concatenated chief complaint label from the displayed complaint', async () => {

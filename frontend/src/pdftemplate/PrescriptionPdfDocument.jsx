@@ -257,9 +257,9 @@ const normalizeLabTests = (items = []) =>
       CUSTOM: '(Custom)',
     }[item.source];
     return {
-      ...item,
       testName: item.testName || item.name,
       urgency: sourceLabel || item.urgency,
+      notes: item.notes,
     };
   });
 

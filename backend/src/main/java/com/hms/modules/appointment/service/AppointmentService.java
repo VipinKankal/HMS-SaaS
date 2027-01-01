@@ -251,7 +251,8 @@ public class AppointmentService {
             String date, String from, String to,
             int page, int size, String queryText, String consultationType) {
         Pageable pageable = PageRequests.of(page, size,
-                Sort.by(Sort.Direction.DESC, "scheduledStartAt"));
+                Sort.by(Sort.Direction.DESC, "scheduledStartAt")
+                        .and(Sort.by(Sort.Direction.DESC, "id")));
         authorizationService.requirePermission("APPOINTMENT_VIEW");
         UUID org = authorizationService.requireOrganizationId(), branch = authorizationService.requireBranchId();
         UUID scopedDoctorId = doctorId;
@@ -296,13 +297,19 @@ public class AppointmentService {
                 String pattern = "%" + query + "%";
                 Subquery<UUID> patientMatch = criteriaQuery.subquery(UUID.class);
                 Root<Patient> patient = patientMatch.from(Patient.class);
+                List<Predicate> nameTerms = new ArrayList<>();
+                for (String token : query.split("\\s+")) {
+                    String tokenPattern = "%" + token + "%";
+                    nameTerms.add(builder.or(
+                            builder.like(builder.lower(patient.get("uhid")), tokenPattern),
+                            builder.like(builder.lower(patient.get("firstName")), tokenPattern),
+                            builder.like(builder.lower(patient.get("middleName")), tokenPattern),
+                            builder.like(builder.lower(patient.get("lastName")), tokenPattern)));
+                }
                 patientMatch.select(patient.get("id")).where(
                         builder.equal(patient.get("id"), root.get("patientId")),
                         builder.equal(patient.get("organizationId"), org),
-                        builder.or(
-                                builder.like(builder.lower(patient.get("uhid")), pattern),
-                                builder.like(builder.lower(patient.get("firstName")), pattern),
-                                builder.like(builder.lower(patient.get("lastName")), pattern)));
+                        builder.and(nameTerms.toArray(Predicate[]::new)));
                 predicates.add(builder.or(
                         builder.like(builder.lower(builder.coalesce(root.get("reason"), "")), pattern),
                         builder.like(builder.lower(root.get("appointmentNumber")), pattern),
@@ -474,6 +481,9 @@ public class AppointmentService {
         }
         if ("CONFIRMED".equals(newStatus))
             validateFollowUpSnapshot(entity, entity.getScheduledStartAt());
+        if ("CANCELLED".equals(newStatus)) {
+            appointmentBillingService.cancelUnpaidAppointmentBill(entity);
+        }
         entity.setStatus(newStatus);
         entity.setUpdatedAt(Instant.now());
         audit.record(com.hms.modules.audit.service.AuditService.AuditEntry
@@ -512,9 +522,42 @@ public class AppointmentService {
                 entity.getDepartmentId(), entity.getId(), null, "REGISTERED", Instant.now()));
         if (!"CHECKED_IN".equals(entity.getStatus())) {
             entity.setStatus("CHECKED_IN");
-            entity.setUpdatedAt(Instant.now());
             audit.record(com.hms.modules.audit.service.AuditService.AuditEntry
                     .of("APPOINTMENT", "APPOINTMENT_CHECKED_IN", "Appointment", id).withPatient(entity.getPatientId()));
+        }
+        if (entity.getCheckedInAt() == null) entity.setCheckedInAt(Instant.now());
+        entity.setUpdatedAt(Instant.now());
+        repository.save(entity);
+        return response(entity);
+    }
+
+    @Transactional
+    AppointmentResponse autoCheckInFromDoctorWorkflow(UUID id) {
+        authorizationService.requireRole("DOCTOR");
+        authorizationService.requirePermission("CONSULTATION_CREATE");
+        Appointment entity = requireLocked(id);
+        String current = entity.getStatus();
+        if ("CANCELLED".equals(current) || "COMPLETED".equals(current)) return response(entity);
+
+        boolean lifecycleCheckedIn = current != null
+                && Set.of("CHECKED_IN", "WAITING", "IN_CONSULTATION", "IN_PROGRESS").contains(current);
+        boolean alreadyCheckedIn = entity.getCheckedInAt() != null || lifecycleCheckedIn;
+        boolean changed = false;
+        if (!alreadyCheckedIn) {
+            entity.setCheckedInAt(Instant.now());
+            entity.setAutoCheckedIn(true);
+            audit.record(com.hms.modules.audit.service.AuditService.AuditEntry
+                    .of("APPOINTMENT", "AUTO_CHECK_IN_ON_CONSULT_START", "Appointment", id)
+                    .withPatient(entity.getPatientId())
+                    .withSnapshot(current, "CHECKED_IN"));
+            changed = true;
+        }
+        if (!lifecycleCheckedIn) {
+            entity.setStatus("CHECKED_IN");
+            changed = true;
+        }
+        if (changed) {
+            entity.setUpdatedAt(Instant.now());
             repository.save(entity);
         }
         return response(entity);
@@ -580,6 +623,7 @@ public class AppointmentService {
                 "CONFIRMED", Set.of("CHECKED_IN", "CANCELLED", "NO_SHOW"),
                 "CHECKED_IN", Set.of("WAITING", "CANCELLED", "NO_SHOW"),
                 "WAITING", Set.of("IN_CONSULTATION", "CANCELLED"),
+                "IN_PROGRESS", Set.of("IN_CONSULTATION", "COMPLETED", "CANCELLED"),
                 "IN_CONSULTATION", Set.of("COMPLETED"),
                 "COMPLETED", Set.of(),
                 "CANCELLED", Set.of(),
@@ -613,7 +657,7 @@ public class AppointmentService {
                         + "coalesce(refund_totals.total_refunded, 0) total_refunded, "
                         + "coalesce(pb.outstanding_amount, a.consultation_fee_snapshot) outstanding_amount, "
                         + "pb.bill_number, receipt.receipt_number, pb.id patient_bill_id, "
-                        + "pb.grand_total total_amount "
+                        + "pb.grand_total total_amount, pb.status bill_status "
                         + "from appointments a join patients p on p.id=a.patient_id "
                         + "left join lateral (select c.contact_value from patient_contacts c "
                         + "where c.patient_id=p.id and upper(c.contact_type) in ('PHONE','MOBILE') "
@@ -653,7 +697,7 @@ public class AppointmentService {
                                 "doctor_name", "department_name",
                                 "appointment_type_name", "booking_fee", "opd_token", "queue_status",
                                 "gross_collected", "total_refunded", "outstanding_amount", "bill_number",
-                                "receipt_number", "patient_bill_id", "total_amount"))
+                                "receipt_number", "patient_bill_id", "total_amount", "bill_status"))
                             row.put(column, resultSet.getObject(column));
                         BigDecimal fee = resultSet.getBigDecimal("total_amount");
                         if (fee == null) {
@@ -664,7 +708,9 @@ public class AppointmentService {
                                         fee,
                                         resultSet.getBigDecimal("gross_collected"),
                                         resultSet.getBigDecimal("total_refunded"));
-                        row.put("payment_status", paymentSummary.status());
+                        row.put("payment_status", "CANCELLED".equalsIgnoreCase(
+                                resultSet.getString("bill_status"))
+                                ? "CANCELLED" : paymentSummary.status());
                         row.put("paid_amount", paymentSummary.netRetainedAmount());
                         row.put("gross_collected", paymentSummary.grossCollected());
                         row.put("total_refunded", paymentSummary.totalRefunded());

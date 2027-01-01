@@ -835,22 +835,31 @@ export function BillingPayments({ onToast }) {
     () =>
       billingRecords
         .filter((bill) => String(bill.status || '').toUpperCase() !== 'DRAFT')
-        .map((bill) => ({
-          ...bill,
-          runningIpdBills: runningIpdBillsByInvoice[bill.id] || [],
-          patientDisplayId:
-            bill.patientMrn || patientDetails[bill.patientId]?.uhid || bill.patientId || '—',
-          patientName:
-            patientDetails[bill.patientId]?.name || bill.patientName || 'Name unavailable',
-          department: invoiceDepartmentLabel(bill.department),
-          date: bill.issuedAt || bill.createdAt,
-          paymentStatus:
+        .map((bill) => {
+          const paymentStatus =
             Number(bill.outstandingAmount) <= 0
               ? 'PAID'
               : Number(bill.paidAmount) > 0
                 ? 'PARTIAL'
-                : 'DUE',
-        })),
+                : 'DUE';
+          const displayPaymentStatus =
+            String(bill.status || '').trim().toUpperCase() === 'CANCELLED'
+              ? 'CANCELLED'
+              : paymentStatus;
+
+          return {
+            ...bill,
+            runningIpdBills: runningIpdBillsByInvoice[bill.id] || [],
+            patientDisplayId:
+              bill.patientMrn || patientDetails[bill.patientId]?.uhid || bill.patientId || '—',
+            patientName:
+              patientDetails[bill.patientId]?.name || bill.patientName || 'Name unavailable',
+            department: invoiceDepartmentLabel(bill.department),
+            date: bill.issuedAt || bill.createdAt,
+            paymentStatus,
+            displayPaymentStatus,
+          };
+        }),
     [billingRecords, patientDetails, runningIpdBillsByInvoice]
   );
 
@@ -2253,7 +2262,9 @@ export function BillingPayments({ onToast }) {
                     <td>
                       <span
                         className={`billing-status ${
-                          invoice.paymentStatus === 'PAID'
+                          invoice.displayPaymentStatus === 'CANCELLED'
+                            ? 'cancelled'
+                            : invoice.paymentStatus === 'PAID'
                             ? 'paid'
                             : invoice.paymentStatus === 'PARTIAL'
                               ? 'partial'
@@ -2261,11 +2272,13 @@ export function BillingPayments({ onToast }) {
                         }`}
                       >
                         <i aria-hidden="true" />
-                        {invoice.paymentStatus === 'DUE'
-                          ? 'Due'
-                          : invoice.paymentStatus === 'PARTIAL'
-                            ? 'Partial'
-                            : 'Paid'}
+                        {invoice.displayPaymentStatus === 'CANCELLED'
+                          ? 'Cancelled'
+                          : invoice.paymentStatus === 'DUE'
+                            ? 'Due'
+                            : invoice.paymentStatus === 'PARTIAL'
+                              ? 'Partial'
+                              : 'Paid'}
                       </span>
                     </td>
                     <td>

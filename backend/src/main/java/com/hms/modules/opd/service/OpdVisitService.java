@@ -54,8 +54,12 @@ public class OpdVisitService {
                 Sort.by(Sort.Direction.DESC, "createdAt"));
 
         authorization.requirePermission("OPD_VIEW");
+        UUID scopedDoctorId = doctorId;
+        if (authorization.hasRole("DOCTOR")) {
+            scopedDoctorId = authorization.currentUserId();
+        }
         var criteria = OpdVisitSpecifications.search(authorization.requireOrganizationId(),
-                authorization.requireBranchId(), patientId, doctorId, status,
+                authorization.requireBranchId(), patientId, scopedDoctorId, status,
                 from == null ? visitDate : from, to);
         Page<OpdVisit> results = repository.findAll(criteria, pageRequest);
         return PageResponse.from(results, OpdVisitMapper::toResponse);
@@ -90,7 +94,7 @@ public class OpdVisitService {
             jdbc.execute("select pg_advisory_xact_lock(hashtextextended('opd-appointment:" + request.appointmentId()
                     + "',0))");
             Integer matches = jdbc.queryForObject(
-                    "select count(*) from appointments where id=? and organization_id=? and branch_id=? and patient_id=? and status in ('BOOKED','SCHEDULED','CONFIRMED','CHECKED_IN')",
+                    "select count(*) from appointments where id=? and organization_id=? and branch_id=? and patient_id=? and status in ('BOOKED','SCHEDULED','CONFIRMED','CHECKED_IN','WAITING','IN_CONSULTATION','IN_PROGRESS')",
                     Integer.class, request.appointmentId(), org, branch, request.patientId());
             if (!Integer.valueOf(1).equals(matches))
                 throw new ResourceNotFoundException("APPOINTMENT_NOT_FOUND", "Appointment not found or unavailable");
@@ -117,7 +121,9 @@ public class OpdVisitService {
         entity.setCreatedAt(now);
         entity.setUpdatedAt(now);
         if (request.appointmentId() != null)
-            jdbc.update("update appointments set status='CHECKED_IN', updated_at=now() where id=?",
+            jdbc.update("update appointments set status=case when status in "
+                    + "('WAITING','IN_CONSULTATION','IN_PROGRESS') then status else 'CHECKED_IN' end, "
+                    + "updated_at=now() where id=?",
                     request.appointmentId());
         OpdVisit saved = repository.save(entity);
         audit.record(com.hms.modules.audit.service.AuditService.AuditEntry
@@ -197,7 +203,9 @@ public class OpdVisitService {
 
     private void requireScope(OpdVisit entity) {
         if (!authorization.requireOrganizationId().equals(entity.getOrganizationId())
-                || !authorization.requireBranchId().equals(entity.getBranchId()))
+                || !authorization.requireBranchId().equals(entity.getBranchId())
+                || (authorization.hasRole("DOCTOR")
+                    && !authorization.currentUserId().equals(entity.getDoctorId())))
             throw new ResourceNotFoundException(NOT_FOUND_CODE, "OPD visit not found");
     }
 
@@ -210,6 +218,10 @@ public class OpdVisitService {
     }
 
     private void validateReferences(OpdVisitRequest request, UUID organization) {
+        if (authorization.hasRole("DOCTOR")
+                && !authorization.currentUserId().equals(request.doctorId())) {
+            throw new ResourceNotFoundException(NOT_FOUND_CODE, "OPD visit not found");
+        }
         if (request.doctorId() != null)
             requireReference("users", request.doctorId(), organization, "DOCTOR_NOT_FOUND");
         if (request.departmentId() != null)

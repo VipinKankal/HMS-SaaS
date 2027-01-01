@@ -1,4 +1,4 @@
-import { it, expect, describe, vi } from 'vitest';
+import { vi, it, expect, describe } from 'vitest';
 
 import {
   genderLabel,

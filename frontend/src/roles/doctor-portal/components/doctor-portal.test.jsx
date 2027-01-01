@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
   fetchDoctorAppointmentsPage: vi.fn(),
   fetchDoctorPatientsPage: vi.fn(),
   fetchDoctorDiagnosticsPage: vi.fn(),
+  fetchDoctorDashboardSummary: vi.fn(),
   recordDoctorDiagnosticView: vi.fn(),
   fetchDoctorConsultation: vi.fn(),
   fetchDoctorProfile: vi.fn(),
@@ -34,16 +35,20 @@ vi.mock('../services/doctorAppointmentApi', () => mocks);
 vi.mock('../services/doctorPortalApi', async (importOriginal) => ({
   ...(await importOriginal()),
   fetchDoctorProfile: mocks.fetchDoctorProfile,
+  fetchDoctorDashboardSummary: mocks.fetchDoctorDashboardSummary,
   fetchDoctorPatientsPage: mocks.fetchDoctorPatientsPage,
   fetchDoctorDiagnosticsPage: mocks.fetchDoctorDiagnosticsPage,
   recordDoctorDiagnosticView: mocks.recordDoctorDiagnosticView,
 }));
 vi.mock('../services/doctorCareTemplateApi', () => mocks);
 vi.mock('./patient-profile', () => ({
-  default: ({ patient }) => (
+  default: ({ patient, onStartConsultation }) => (
     <div>
       <h1>Patient history</h1>
       <span>History patient: {patient?.name || 'none'}</span>
+      <button onClick={() => onStartConsultation('history-appointment')}>
+        Start history consultation
+      </button>
     </div>
   ),
 }));
@@ -130,6 +135,15 @@ describe('DoctorPortal route state', () => {
     mocks.fetchDoctorProfile.mockResolvedValue({
       fullName: 'Dr. Aniket Kankal',
       department: 'Cardiology',
+      hospitalName: 'General Hospital',
+      branchName: 'East Wing',
+    });
+    mocks.fetchDoctorDashboardSummary.mockResolvedValue({
+      assignedPatients: 12,
+      appointments: 140,
+      pendingConsults: 4,
+      completedToday: 3,
+      timeZone: 'Asia/Kolkata',
     });
     mocks.fetchDoctorCareTemplates.mockResolvedValue([]);
     mocks.fetchDoctorAppointments.mockResolvedValue([{
@@ -143,7 +157,7 @@ describe('DoctorPortal route state', () => {
       reason: 'Checkup',
     }]);
     mocks.fetchDoctorAppointmentsPage.mockImplementation(async ({ page, size }) =>
-      serverPage(await mocks.fetchDoctorAppointments(), page, size));
+      serverPage(await mocks.fetchDoctorAppointments(), page + 1, size));
     mocks.fetchDoctorPatientsPage.mockImplementation(async ({ page, size }) => {
       const appointments = await mocks.fetchDoctorAppointments();
       const patients = appointments.map((item) => ({
@@ -204,6 +218,20 @@ describe('DoctorPortal route state', () => {
     expect(screen.getByRole('button', { name: 'Logout' })).toBeInTheDocument();
   });
 
+  it('shows the titled dashboard, server counts, and summary errors', async () => {
+    renderPortal('/doctor/dashboard');
+
+    expect(await screen.findByRole('heading', { name: 'Doctor Dashboard' })).toBeInTheDocument();
+    expect(screen.getAllByText('140')).toHaveLength(2);
+    expect(document.querySelector('.portal-nav-count')).toHaveTextContent('140');
+    expect(screen.getAllByText('General Hospital · East Wing')).toHaveLength(2);
+
+    cleanup();
+    mocks.fetchDoctorDashboardSummary.mockRejectedValueOnce(new Error('Summary unavailable'));
+    renderPortal('/doctor/dashboard');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Summary unavailable');
+  });
+
   it('restores a consultation section and appointment ID from a direct URL', async () => {
     renderPortal('/doctor/consultations?appointmentId=appointment-1');
 
@@ -224,6 +252,9 @@ describe('DoctorPortal route state', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Complete mocked consultation' }));
 
     expect(await screen.findByRole('dialog', { name: 'Prescription' })).toBeInTheDocument();
+    await waitFor(() => {
+      expect(mocks.fetchDoctorDashboardSummary).toHaveBeenCalledTimes(2);
+    });
     expect(screen.getByLabelText('Current path')).toHaveTextContent(
       '/doctor/consultations?appointmentId=appointment-1',
     );
@@ -262,9 +293,11 @@ describe('DoctorPortal route state', () => {
     });
     renderPortal('/doctor/appointments');
 
-    fireEvent.click(await screen.findByRole('button', {
+    const startButton = await screen.findByRole('button', {
       name: 'Start consultation for Test Patient 2',
-    }));
+    });
+    const appointmentRequestsBeforeStart = mocks.fetchDoctorAppointments.mock.calls.length;
+    fireEvent.click(startButton);
 
     await waitFor(() => {
       expect(mocks.startDoctorConsultation).toHaveBeenCalledWith(
@@ -274,6 +307,8 @@ describe('DoctorPortal route state', () => {
       expect(screen.getByLabelText('Current path')).toHaveTextContent(
         '/doctor/consultations?appointmentId=appointment-2',
       );
+      expect(mocks.fetchDoctorAppointments.mock.calls.length)
+        .toBeGreaterThan(appointmentRequestsBeforeStart);
     });
     expect(await screen.findByText('Consultation appointment: appointment-2')).toBeInTheDocument();
   });
@@ -319,7 +354,7 @@ describe('DoctorPortal route state', () => {
     expect(screen.queryByText(/Consultation appointment:/)).not.toBeInTheDocument();
   });
 
-  it('does not render a start action for raw NO_SHOW appointments', async () => {
+  it('keeps Start consultation enabled unless an appointment is cancelled or completed', async () => {
     mocks.fetchDoctorAppointments.mockResolvedValue([{
       ...makeAppointments(1)[0],
       rawStatus: 'NO_SHOW',
@@ -328,9 +363,28 @@ describe('DoctorPortal route state', () => {
 
     renderPortal('/doctor/appointments');
 
-    await screen.findByText('APT-001');
-    expect(screen.queryByRole('button', {
+    expect(await screen.findByRole('button', {
       name: 'Start consultation for Test Patient 1',
+    })).toBeEnabled();
+  });
+
+  it('does not render a start action for cancelled or completed appointments', async () => {
+    const appointments = ['CANCELLED', 'COMPLETED'].map((rawStatus, index) => ({
+      ...makeAppointments(1)[0],
+      id: `terminal-${index}`,
+      appointmentId: `terminal-${index}`,
+      appointmentNumber: rawStatus === 'COMPLETED' ? 'APT-COMPLETED' : 'APT-CANCELLED',
+      patientName: `Terminal Patient ${index}`,
+      rawStatus,
+      status: rawStatus === 'COMPLETED' ? 'Completed' : 'Cancelled',
+    }));
+    mocks.fetchDoctorAppointmentsPage.mockResolvedValue(serverPage(appointments));
+
+    renderPortal('/doctor/appointments');
+
+    await screen.findByText('APT-CANCELLED');
+    expect(screen.queryByRole('button', {
+      name: /Start consultation for Terminal Patient/,
     })).not.toBeInTheDocument();
   });
 
@@ -381,6 +435,124 @@ describe('DoctorPortal route state', () => {
     expect(screen.getAllByRole('row')).toHaveLength(5);
   });
 
+  it('renders the hospital and branch kicker once on the appointments page', async () => {
+    renderPortal('/doctor/appointments');
+
+    await screen.findByRole('heading', { name: 'Appointments' });
+    expect(screen.getAllByText('General Hospital · East Wing')).toHaveLength(1);
+  });
+
+  it('deduplicates identical hospital and branch branding', async () => {
+    mocks.fetchDoctorProfile.mockResolvedValueOnce({
+      fullName: 'Dr. Aniket Kankal',
+      hospitalName: 'Gajanan Hospital',
+      branchName: 'Gajanan Hospital',
+    });
+    renderPortal('/doctor/dashboard');
+
+    expect(await screen.findAllByText('Gajanan Hospital', { exact: true })).toHaveLength(2);
+    expect(screen.queryByText('Gajanan Hospital · Gajanan Hospital')).not.toBeInTheDocument();
+  });
+
+  it('highlights the newest non-cancelled appointment, using ID as a timestamp tie-breaker', async () => {
+    const appointments = [
+      {
+        ...makeAppointments(1)[0],
+        id: 'appointment-a',
+        appointmentId: 'appointment-a',
+        rawStatus: 'BOOKED',
+        scheduledStartAt: '2026-03-01T10:00:00Z',
+      },
+      {
+        ...makeAppointments(1)[0],
+        id: 'appointment-z',
+        appointmentId: 'appointment-z',
+        appointmentNumber: 'APT-Z',
+        rawStatus: 'CANCELLED',
+        status: 'Cancelled',
+        scheduledStartAt: '2026-03-02T10:00:00Z',
+      },
+      {
+        ...makeAppointments(1)[0],
+        id: 'appointment-b',
+        appointmentId: 'appointment-b',
+        appointmentNumber: 'APT-B',
+        rawStatus: 'WAITING',
+        scheduledStartAt: '2026-03-01T10:00:00Z',
+      },
+    ];
+    mocks.fetchDoctorAppointmentsPage.mockResolvedValue(serverPage(appointments));
+
+    renderPortal('/doctor/appointments');
+
+    const row = (await screen.findByText('APT-B')).closest('tr');
+    expect(within(row).getByText('Recent')).toBeInTheDocument();
+    expect(row).toHaveClass('portal-recent-appointment');
+    expect(screen.queryByText('Recent', { selector: 'td' })).not.toBeInTheDocument();
+  });
+
+  it('sends appointment filter and search to the server and resets its page to zero', async () => {
+    mocks.fetchDoctorAppointmentsPage.mockResolvedValue({
+      ...serverPage(makeAppointments(1)),
+      page: 1,
+      totalElements: 8,
+      totalPages: 2,
+      content: makeAppointments(1),
+    });
+    renderPortal('/doctor/appointments');
+    await screen.findByText('APT-001');
+    fireEvent.click(screen.getByRole('button', { name: 'Go to page 2' }));
+    await waitFor(() => {
+      expect(mocks.fetchDoctorAppointmentsPage).toHaveBeenLastCalledWith(
+        expect.objectContaining({ page: 1 }),
+      );
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Follow-up' }));
+    await waitFor(() => {
+      expect(mocks.fetchDoctorAppointmentsPage).toHaveBeenLastCalledWith(
+        expect.objectContaining({ page: 0, type: 'FOLLOW_UP' }),
+      );
+    });
+    fireEvent.change(screen.getByPlaceholderText('Search patient or reason'), {
+      target: { value: 'headache' },
+    });
+    await waitFor(() => {
+      expect(mocks.fetchDoctorAppointmentsPage).toHaveBeenLastCalledWith(
+        expect.objectContaining({ page: 0, type: 'FOLLOW_UP', query: 'headache' }),
+      );
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Consultation' }));
+    await waitFor(() => {
+      expect(mocks.fetchDoctorAppointmentsPage).toHaveBeenLastCalledWith(
+        expect.objectContaining({ page: 0, type: 'CONSULTATION' }),
+      );
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Waiting' }));
+    await waitFor(() => {
+      expect(mocks.fetchDoctorAppointmentsPage).toHaveBeenLastCalledWith(
+        expect.objectContaining({ page: 0, status: 'WAITING' }),
+      );
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Completed' }));
+    await waitFor(() => {
+      expect(mocks.fetchDoctorAppointmentsPage).toHaveBeenLastCalledWith(
+        expect.objectContaining({ page: 0, status: 'COMPLETED' }),
+      );
+    });
+  });
+
+  it('offers Reset filters for an empty server result', async () => {
+    mocks.fetchDoctorAppointmentsPage.mockResolvedValue(serverPage([]));
+    renderPortal('/doctor/appointments');
+    await screen.findByText('No appointments match your filters.');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Reset filters' }));
+
+    expect(screen.getByRole('button', { name: 'All' })).toHaveClass('selected');
+    expect(screen.getByPlaceholderText('Search patient or reason')).toHaveValue('');
+  });
+
   it('uses the paginated appointment patient instead of another patient in the local list', async () => {
     const pagedAppointment = {
       ...makeAppointments(1)[0],
@@ -414,6 +586,18 @@ describe('DoctorPortal route state', () => {
     expect(screen.getAllByRole('row')).toHaveLength(5);
   });
 
+  it('sends the selected patient filter and uses its server page results', async () => {
+    renderPortal('/doctor/my-patients');
+    const filter = screen.getByRole('button', { name: 'Follow-up Due' });
+    fireEvent.click(filter);
+
+    await waitFor(() => {
+      expect(mocks.fetchDoctorPatientsPage).toHaveBeenLastCalledWith(
+        expect.objectContaining({ status: 'FOLLOW_UP_DUE', page: 1 }),
+      );
+    });
+  });
+
   it('opens the selected patient history from the patient directory View action', async () => {
     mocks.fetchDoctorAppointments.mockResolvedValue(makeAppointments(2));
     renderPortal('/doctor/patients');
@@ -433,6 +617,17 @@ describe('DoctorPortal route state', () => {
 
     expect(await screen.findByText('History patient: Test Patient 2')).toBeInTheDocument();
     expect(screen.getByLabelText('Current path')).toHaveTextContent('patientId=patient-2');
+  });
+
+  it('passes the history appointment into the consultation route', async () => {
+    renderPortal('/doctor/patient-history?patientId=patient-1');
+    fireEvent.click(await screen.findByRole('button', { name: 'Start history consultation' }));
+
+    await waitFor(() => {
+      expect(screen.getByLabelText('Current path')).toHaveTextContent(
+        '/doctor/consultations?appointmentId=history-appointment',
+      );
+    });
   });
 
   it('shows the report count and page total', async () => {
@@ -484,24 +679,28 @@ describe('DoctorPortal route state', () => {
   });
 
   it('shows and audits an unknown external radiology order once per UI session', async () => {
-    mocks.fetchDoctorDiagnosticsPage.mockResolvedValue(serverPage([{
-      id: 'patient-x',
-      patientId: 'patient-x',
-      name: 'Chest X-Ray',
-      latestTest: 'Chest X-Ray',
-      department: 'RADIOLOGY',
-      result: 'Pending validation',
-      status: 'Pending',
-      date: '26 Apr 2025',
-      recordCount: 1,
-      reportCount: 0,
-      reportId: null,
-      orderId: 'order-x',
-      crossDoctor: true,
-      orderingDoctorId: null,
-      orderingDoctorName: 'Unknown/external',
-      patient: { id: 'UHID-X', name: 'Patient X', age: 42, gender: 'Male' },
-    }]));
+    mocks.fetchDoctorDiagnosticsPage.mockResolvedValue({
+      ...serverPage([{
+        id: 'patient-x',
+        patientId: 'patient-x',
+        name: 'Chest X-Ray',
+        latestTest: 'Chest X-Ray',
+        department: 'RADIOLOGY',
+        result: 'Pending validation',
+        status: 'Pending',
+        date: '26 Apr 2025',
+        recordCount: 1,
+        reportCount: 0,
+        reportId: null,
+        orderId: 'order-x',
+        crossDoctor: true,
+        orderingDoctorId: null,
+        orderingDoctorName: 'Unknown/external',
+        resultPermissionGranted: true,
+        patient: { id: 'UHID-X', name: 'Patient X', age: 42, gender: 'Male' },
+      }]),
+      resultPermissionGranted: true,
+    });
     renderPortal('/doctor/lab-radiology');
     fireEvent.click(within(screen.getByRole('group', { name: 'Diagnostic report scope' }))
       .getByRole('button', { name: 'All Branch' }));
@@ -550,6 +749,17 @@ describe('DoctorPortal route state', () => {
     expect(await screen.findByText('No in-house Lab & Radiology reports match your search.'))
       .toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument();
+  });
+
+  it('shows a clear message when lab result permission is absent', async () => {
+    mocks.fetchDoctorDiagnosticsPage.mockResolvedValueOnce({
+      ...serverPage([]),
+      resultPermissionGranted: false,
+    });
+    renderPortal('/doctor/lab-radiology');
+
+    expect(await screen.findByRole('alert'))
+      .toHaveTextContent('missing the LAB_RESULT_VIEW permission');
   });
 
   it('does not show Browser Recovery in doctor navigation', () => {

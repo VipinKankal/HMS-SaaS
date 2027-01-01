@@ -11,21 +11,42 @@ async function getPage(path, signal, label, requestOptions = {}) {
     error.status = response.status;
     throw error;
   }
-  const page = body?.data ?? body;
+  const payload = body?.data ?? body;
+  const wrappedPage = payload?.page && typeof payload.page === 'object' ? payload.page : null;
+  const page = wrappedPage ?? payload;
   if (!page || !Array.isArray(page.content)) {
     throw new Error(`${label} response was invalid.`);
   }
-  return page;
+  return wrappedPage
+    ? { ...page, resultPermissionGranted: payload.resultPermissionGranted === true }
+    : page;
 }
 
-function pageQuery({ page, size, query, department, scope }) {
+function pageQuery({ page, size, query, department, scope, status }) {
   const params = new URLSearchParams({ page: String(page - 1), size: String(size) });
   if (query?.trim()) params.set('q', query.trim());
+  if (status && status !== 'ALL') params.set('status', status);
   if (department && department !== 'All') {
     params.set('department', department.toUpperCase());
   }
   if (scope) params.set('scope', scope);
   return params.toString();
+}
+
+export async function fetchDoctorDashboardSummary({ signal } = {}) {
+  const response = await doctorPortalGet(
+    '/api/v1/doctor/portal/summary',
+    { cache: 'no-store', ...(signal ? { signal } : {}) },
+  );
+  const body = await response.json().catch(() => null);
+  if (!response.ok || body?.success === false) {
+    const error = new Error(
+      body?.error?.message || body?.message || `Doctor dashboard request failed (${response.status}).`,
+    );
+    error.status = response.status;
+    throw error;
+  }
+  return body?.data ?? body;
 }
 
 export async function fetchDoctorProfile({ signal } = {}) {
@@ -39,9 +60,15 @@ export async function fetchDoctorProfile({ signal } = {}) {
   return body?.data ?? body;
 }
 
-export async function fetchDoctorPatientsPage({ page = 1, size = 7, query, signal } = {}) {
+export async function fetchDoctorPatientsPage({
+  page = 1,
+  size = 7,
+  query,
+  status = 'ALL',
+  signal,
+} = {}) {
   return getPage(
-    `/api/v1/doctor/portal/patients?${pageQuery({ page, size, query })}`,
+    `/api/v1/doctor/portal/patients?${pageQuery({ page, size, query, status })}`,
     signal,
     'Assigned patients',
   );
@@ -63,13 +90,15 @@ export async function fetchDoctorDiagnosticsPage({
   );
   return {
     ...data,
+    resultPermissionGranted: data.resultPermissionGranted === true,
     content: data.content.map((item) => ({
       id: item.id,
+      resultPermissionGranted: data.resultPermissionGranted === true,
       patientId: item.patientId || item.id,
       name: item.latestTest || 'Diagnostic report',
       latestTest: item.latestTest || 'Diagnostic report',
       department: item.department || '—',
-      result: item.latestResult || 'No result details available.',
+      result: item.latestResult || null,
       status: item.status || 'Pending',
       recordCount: item.recordCount ?? 0,
       reportCount: item.reportCount ?? 0,

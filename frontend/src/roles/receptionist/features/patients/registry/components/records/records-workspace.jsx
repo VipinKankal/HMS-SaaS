@@ -341,7 +341,10 @@ export function RecordsWorkspace({
           </p>
         )}
 
-        <section aria-label="Patient records" className="panel mt-6 overflow-hidden">
+        <section
+          aria-label="Patient records"
+          className="panel mt-6 min-w-0 max-w-full overflow-hidden"
+        >
           <div className="flex flex-wrap items-center justify-between gap-4 px-6 py-4">
             <div>
               <div className="flex items-center gap-2.5">
@@ -409,8 +412,8 @@ export function RecordsWorkspace({
             </div>
           </div>
 
-          <div className="border-t border-line-soft">
-            <table className="ledger-table">
+          <div className="patient-records-table-scroll border-t border-line-soft">
+            <table className="ledger-table patient-records-table">
               <thead>
                 <tr>
                   <th scope="col">Patient</th>
@@ -553,7 +556,7 @@ export function RecordsWorkspace({
           </div>
 
           {hasPagination && (
-            <div className="flex items-center justify-between gap-4 border-t border-line-soft px-6 py-3.5">
+            <div className="patient-records-pagination flex items-center justify-between gap-4 border-t border-line-soft px-6 py-3.5">
               <p className="text-[12.5px] text-ink-soft">
                 Showing{' '}
                 <span className="font-mono text-ink">
@@ -561,7 +564,10 @@ export function RecordsWorkspace({
                 </span>{' '}
                 of <span className="font-mono text-ink">{filteredTotalRecords}</span> records
               </p>
-              <nav aria-label="Patient records pagination" className="flex items-center gap-1.5">
+              <nav
+                aria-label="Patient records pagination"
+                className="patient-records-pagination-controls flex items-center gap-1.5"
+              >
                 <button
                   type="button"
                   className="page-btn"

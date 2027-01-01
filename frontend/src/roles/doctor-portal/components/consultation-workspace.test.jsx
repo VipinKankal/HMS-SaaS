@@ -28,6 +28,22 @@ const template = {
     foodTiming: 'AFTER_FOOD',
   }],
 };
+const editableWorkspace = {
+  appointment: { id: 'appointment-1' },
+  consultation: { id: 'consultation-1', status: 'DRAFT' },
+};
+
+function renderEditableWorkspace(props = {}) {
+  mocks.fetchDoctorConsultation.mockResolvedValue(editableWorkspace);
+  return render(
+    <ConsultationWorkspace
+      embedded
+      appointmentId="appointment-1"
+      appointment={{ id: 'appointment-1' }}
+      {...props}
+    />,
+  );
+}
 
 describe('ConsultationWorkspace care templates', () => {
   beforeEach(() => {
@@ -40,9 +56,27 @@ describe('ConsultationWorkspace care templates', () => {
     vi.useRealTimers();
   });
 
-  it('hides the diagnosis field and add clinical note action', () => {
-    render(<ConsultationWorkspace embedded />);
+  it('does not repeat identical hospital and branch names in the footer', async () => {
+    renderEditableWorkspace({
+      doctorProfile: {
+        hospitalName: 'Gajanan Hospital',
+        branchName: 'Gajanan Hospital',
+      },
+    });
 
+    await screen.findByText('Consultation draft');
+
+    const footer = screen.getByRole('contentinfo');
+    expect(footer).toHaveTextContent('Gajanan Hospital');
+    expect(footer).not.toHaveTextContent('Gajanan Hospital · Gajanan Hospital');
+  });
+
+  it('hides the diagnosis field and add clinical note action', async () => {
+    renderEditableWorkspace();
+    await screen.findByText('Consultation draft');
+
+    expect(screen.getByRole('region', { name: 'Current patient' }))
+      .toHaveTextContent('Not checked in');
     expect(screen.getByRole('textbox', { name: 'Chief complaint' })).toHaveValue('');
     expect(screen.getByLabelText('Clinical note')).toBeInTheDocument();
     expect(screen.getByRole('textbox', { name: 'Clinical note' }))
@@ -53,8 +87,9 @@ describe('ConsultationWorkspace care templates', () => {
     expect(screen.queryByRole('button', { name: 'Add clinical note' })).not.toBeInTheDocument();
   });
 
-  it('adds a consultation medicine with its prescribed quantity', () => {
-    render(<ConsultationWorkspace embedded />);
+  it('adds a consultation medicine with its prescribed quantity', async () => {
+    renderEditableWorkspace();
+    await screen.findByText('Consultation draft');
     fireEvent.click(screen.getByRole('button', { name: '2 Medicines' }));
     fireEvent.change(screen.getByLabelText('Medicine name'), { target: { value: 'Cetirizine' } });
     fireEvent.change(screen.getByLabelText('Dose'), { target: { value: '1 tablet' } });
@@ -72,6 +107,8 @@ describe('ConsultationWorkspace care templates', () => {
     mocks.fetchDoctorConsultation.mockResolvedValue({
       appointment: {
         id: 'appointment-1',
+        checkedInAt: '2026-10-20T10:00:00Z',
+        autoCheckedIn: true,
         patientId: 'patient-1',
         patientMrn: 'MRN-001',
         patientName: 'Patient One',
@@ -99,6 +136,7 @@ describe('ConsultationWorkspace care templates', () => {
     expect(banner).toHaveTextContent('Female');
     expect(banner).toHaveTextContent('Cardiology');
     expect(banner).toHaveTextContent('Dr. Doctor One');
+    expect(banner).toHaveTextContent('Checked in (auto)');
     expect(screen.getByRole('textbox', { name: 'Chief complaint' }))
       .toHaveValue('Chest discomfort');
     expect(screen.queryByText(/Rajesh Kumar|P000123|Likely mechanical knee pain|apply ice/i))
@@ -121,6 +159,17 @@ describe('ConsultationWorkspace care templates', () => {
     render(<ConsultationWorkspace embedded appointmentId="appointment-1" />);
 
     expect(await screen.findByText(/This appointment has not been started/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Save draft' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Continue' })).toBeDisabled();
+  });
+
+  it('keeps the consultation read-only when no appointment is selected', () => {
+    render(<ConsultationWorkspace embedded />);
+
+    expect(screen.getByText('Select an assigned appointment')).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Chief complaint' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: /Medicines/ }));
+    expect(screen.getByLabelText('Medicine name')).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Save draft' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Continue' })).toBeDisabled();
   });
@@ -252,7 +301,8 @@ describe('ConsultationWorkspace care templates', () => {
       totalCount: 0,
       hasMore: false,
     });
-    render(<ConsultationWorkspace embedded />);
+    renderEditableWorkspace();
+    await screen.findByText('Consultation draft');
     vi.useFakeTimers();
     fireEvent.click(screen.getByRole('button', { name: /Investigations/ }));
     fireEvent.change(screen.getByRole('textbox', { name: 'Search investigations' }), {
@@ -284,6 +334,32 @@ describe('ConsultationWorkspace care templates', () => {
     expect(within(reviewInvestigation).getByText('Catalog requested')).toBeInTheDocument();
   });
 
+  it('rejects duplicate custom investigations after normalizing name and modality', async () => {
+    mocks.searchDoctorInvestigations.mockResolvedValue({
+      items: [],
+      returnedCount: 0,
+      totalCount: 0,
+      hasMore: false,
+    });
+    renderEditableWorkspace();
+    await screen.findByText('Consultation draft');
+    vi.useFakeTimers();
+    fireEvent.click(screen.getByRole('button', { name: /Investigations/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Add custom \/ outside test/ }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Investigation name' }), {
+      target: { value: '  Knee   MRI ' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Add investigation' }));
+    fireEvent.click(screen.getByRole('button', { name: /Add custom \/ outside test/ }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Investigation name' }), {
+      target: { value: 'knee MRI' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Add investigation' }));
+
+    expect(screen.getByRole('alert')).toHaveTextContent('already selected');
+    expect(document.querySelectorAll('.selected-investigations .investigation-item')).toHaveLength(1);
+  });
+
   it('hides catalog codes and paginates five investigations across searches and filters', async () => {
     const catalogItems = Array.from({ length: 14 }, (_, index) => ({
       id: `catalog-${index + 1}`,
@@ -291,6 +367,7 @@ describe('ConsultationWorkspace care templates', () => {
       modality: index % 2 === 0 ? 'LAB' : 'RADIOLOGY',
       source: 'IN_HOUSE',
       code: index === 0 ? 'RAD044' : `LAB${index + 1}`,
+      price: 250,
     }));
     const kneeResult = {
       ...catalogItems[0],
@@ -390,6 +467,208 @@ describe('ConsultationWorkspace care templates', () => {
     expect(screen.getByText(/No in-house tests match "absent"/)).toBeInTheDocument();
   });
 
+  it('shows and adds in-house tests without prices while retaining server pagination counts', async () => {
+    mocks.searchDoctorInvestigations.mockResolvedValue({
+      items: [
+        { id: 'priced-1', name: 'CBC', modality: 'LAB', source: 'IN_HOUSE', price: 100 },
+        { id: 'missing', name: 'Panel without catalog rate', modality: 'LAB', source: 'IN_HOUSE' },
+        { id: 'priced-2', name: 'CMP', modality: 'LAB', source: 'IN_HOUSE', price: 200 },
+        { id: 'zero', name: 'Zero-cost panel', modality: 'LAB', source: 'IN_HOUSE', price: 0 },
+      ],
+      returnedCount: 4,
+      totalCount: 7,
+      hasMore: true,
+    });
+    renderEditableWorkspace();
+    await screen.findByText('Consultation draft');
+    vi.useFakeTimers();
+    fireEvent.click(screen.getByRole('button', { name: /Investigations/ }));
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(250);
+    });
+
+    const available = screen.getByRole('region', { name: 'Available in-house' });
+    expect(available.querySelectorAll('.recommendation')).toHaveLength(4);
+    expect(available).toHaveTextContent('CBC');
+    expect(available).toHaveTextContent('CMP');
+    expect(available).toHaveTextContent('Panel without catalog rate');
+    expect(available).toHaveTextContent('Zero-cost panel');
+    expect(available).not.toHaveTextContent(/₹|INR|Price pending/i);
+    expect(within(available).getByText('Showing 1–4 of 7')).toBeInTheDocument();
+    expect(within(available).getByText('Page 1 of 2')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Add in-house CBC' })).toBeEnabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Add in-house Panel without catalog rate' }));
+    const selected = screen.getByText('Selected investigations').parentElement;
+    expect(selected).toHaveTextContent('Panel without catalog rate');
+    expect(selected).not.toHaveTextContent(/₹|INR|Price pending/i);
+  });
+
+  it('saves and completes a recovered in-house test without requiring price data', async () => {
+    sessionStorage.setItem('doctor.consultation-draft.appointment-1', JSON.stringify({
+      chiefComplaint: '',
+      assessment: '',
+      careAdvice: '',
+      clinicalExamination: '',
+      medicines: [],
+      followUp: { required: false, date: '', time: '' },
+      investigations: [{
+        tempId: 'unpriced',
+        catalogItemId: 'catalog-1',
+        name: 'Unpriced CBC',
+        modality: 'LAB',
+        source: 'IN_HOUSE',
+        notes: '',
+        priceRequired: true,
+        price: null,
+      }],
+    }));
+    const completedWorkspace = {
+      appointment: { id: 'appointment-1', status: 'COMPLETED' },
+      consultation: { id: 'consultation-1', status: 'COMPLETED' },
+      prescriptionSnapshot: {
+        investigations: [{
+          name: 'Unpriced CBC',
+          modality: 'LAB',
+          source: 'IN_HOUSE',
+          catalogItemId: 'catalog-1',
+        }],
+        medicines: [],
+        visitDate: '2027-01-03T08:30:00Z',
+      },
+    };
+    mocks.saveDoctorConsultationDraft.mockResolvedValue(editableWorkspace);
+    mocks.completeDoctorConsultation.mockResolvedValue(completedWorkspace);
+    renderEditableWorkspace();
+    await screen.findByText('Consultation draft');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+    await screen.findByText('Clinical draft saved.');
+    expect(mocks.saveDoctorConsultationDraft).toHaveBeenCalledWith(
+      'appointment-1',
+      expect.objectContaining({
+        investigations: [{
+          name: 'Unpriced CBC',
+          modality: 'LAB',
+          source: 'IN_HOUSE',
+          catalogItemId: 'catalog-1',
+          notes: '',
+          catalogRequested: false,
+        }],
+      }),
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /Review/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Complete visit' }));
+    await screen.findByText('Consultation completed and saved.');
+    expect(mocks.completeDoctorConsultation).toHaveBeenCalledWith(
+      'appointment-1',
+      expect.objectContaining({
+        investigations: [{
+          name: 'Unpriced CBC',
+          modality: 'LAB',
+          source: 'IN_HOUSE',
+          catalogItemId: 'catalog-1',
+          notes: '',
+          catalogRequested: false,
+        }],
+      }),
+    );
+    const preview = await screen.findByRole('dialog', { name: 'Prescription' });
+    expect(preview).not.toHaveTextContent(/₹|INR|Price pending/i);
+  });
+
+  it('recovers unsaved session edits over the server snapshot without clearing them on load', async () => {
+    sessionStorage.setItem('doctor.consultation-draft.appointment-1', JSON.stringify({
+      chiefComplaint: 'Local complaint',
+      assessment: 'Local assessment',
+      careAdvice: 'Local advice',
+      clinicalExamination: '<p>Local exam</p>',
+      medicines: [{
+        id: 'local-med-1',
+        name: 'Cetirizine',
+        dose: '1 tablet',
+        frequency: '1-0-0',
+        duration: '5',
+        unit: 'Days',
+        foodTiming: 'After food',
+        quantity: '5',
+      }],
+      followUp: { required: false, date: '', time: '' },
+      investigations: [],
+    }));
+    mocks.fetchDoctorConsultation.mockResolvedValue({
+      appointment: { id: 'appointment-1' },
+      consultation: {
+        id: 'consultation-1',
+        status: 'DRAFT',
+        chiefComplaint: 'Server complaint',
+        assessment: 'Server assessment',
+        plan: 'Server advice',
+      },
+    });
+    render(
+      <ConsultationWorkspace
+        embedded
+        appointmentId="appointment-1"
+        appointment={{ id: 'appointment-1' }}
+      />,
+    );
+
+    await screen.findByText('Consultation draft');
+    expect(screen.getByRole('textbox', { name: 'Chief complaint' }))
+      .toHaveValue('Local complaint');
+    expect(screen.getByRole('textbox', { name: 'Clinical note' })).toHaveTextContent('Local exam');
+    fireEvent.click(screen.getByRole('button', { name: /Advice & follow-up/ }));
+    expect(screen.getByRole('textbox', { name: 'Care advice' })).toHaveValue('Local advice');
+    fireEvent.click(screen.getByRole('button', { name: /Review/ }));
+    expect(screen.getByText(/Impression: Local assessment/)).toBeInTheDocument();
+    expect(document.querySelector('.review-medicine-row')).toHaveTextContent('Cetirizine');
+    expect(sessionStorage.getItem('doctor.consultation-draft.appointment-1')).not.toBeNull();
+  });
+
+  it('does not skip template medicines that differ by regimen details', async () => {
+    mocks.fetchDoctorConsultation.mockResolvedValue({
+      appointment: { id: 'appointment-1' },
+      consultation: {
+        id: 'consultation-1',
+        status: 'DRAFT',
+        medicines: [{
+          name: 'Cetirizine',
+          dose: '1 tablet',
+          frequency: '1-0-0',
+          duration: 3,
+          durationUnit: 'Days',
+          foodTiming: 'After food',
+          quantity: 10,
+        }],
+      },
+    });
+    render(
+      <ConsultationWorkspace
+        embedded
+        appointmentId="appointment-1"
+        appointment={{ id: 'appointment-1' }}
+        careTemplates={[{
+          ...template,
+          medicines: [
+            { ...template.medicines[0], durationValue: 5, quantity: 10 },
+            { ...template.medicines[0], foodTiming: 'BEFORE_FOOD', quantity: 10 },
+            { ...template.medicines[0], durationValue: 3, quantity: 20 },
+          ],
+        }]}
+      />,
+    );
+
+    await screen.findByText('Consultation draft');
+    fireEvent.click(screen.getByRole('button', { name: 'Preview Seasonal care template' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Apply to consultation' }));
+
+    expect(await screen.findByText(/Applied 3 medicines/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Review/ }));
+    expect(document.querySelectorAll('.review-medicine-row')).toHaveLength(4);
+  });
+
   it('hydrates from the API and completes with one request containing the clinical snapshot', async () => {
     const investigation = {
       id: 'api-investigation-1',
@@ -452,14 +731,6 @@ describe('ConsultationWorkspace care templates', () => {
         visitDate: '2027-01-03T08:30:00Z',
       },
     };
-    sessionStorage.setItem('doctor.consultation-draft.appointment-1', JSON.stringify({
-      medicines: [{ name: 'Stale medicine' }],
-      chiefComplaint: 'Stale complaint',
-      assessment: 'Stale assessment',
-      careAdvice: 'Stale advice',
-      clinicalExamination: 'Stale examination',
-      investigations: [{ ...investigation, name: 'Stale investigation' }],
-    }));
     mocks.fetchDoctorConsultation.mockResolvedValue(workspace);
     mocks.saveDoctorConsultationDraft.mockResolvedValue(workspace);
     mocks.completeDoctorConsultation.mockResolvedValue(completedWorkspace);
@@ -517,14 +788,16 @@ describe('ConsultationWorkspace care templates', () => {
     expect(mocks.completeDoctorConsultation).toHaveBeenCalledTimes(1);
     const preview = await screen.findByRole('dialog', { name: 'Prescription' });
     expect(await within(preview).findByText('Server medicine')).toBeInTheDocument();
+    expect(preview).not.toHaveTextContent(/₹|INR|Price pending/i);
     expect(preview.querySelector('.pdf-rx-entry-qty')).toHaveTextContent('6');
     expect(preview).toHaveTextContent('03 Jan 2027');
     expect(screen.getByRole('button', { name: 'Download PDF' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Close / Back to Appointments' })).toBeInTheDocument();
   });
 
-  it('previews sidebar templates and applies the default selection', () => {
-    render(<ConsultationWorkspace embedded careTemplates={[template]} />);
+  it('previews sidebar templates and applies the default selection', async () => {
+    renderEditableWorkspace({ careTemplates: [template] });
+    await screen.findByText('Consultation draft');
 
     fireEvent.click(screen.getByRole('button', { name: 'Preview Seasonal care template' }));
 
@@ -535,6 +808,19 @@ describe('ConsultationWorkspace care templates', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Apply to consultation' }));
     expect(screen.getByText('Cetirizine')).toBeInTheDocument();
     expect(screen.getByText(/Applied 1 medicine from Seasonal care/)).toBeInTheDocument();
+  });
+
+  it('warns about blank template quantities on review without blocking completion', async () => {
+    renderEditableWorkspace({ careTemplates: [template] });
+    await screen.findByText('Consultation draft');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Preview Seasonal care template' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Apply to consultation' }));
+    fireEvent.click(screen.getByRole('button', { name: /Review/ }));
+
+    const quantityWarning = await screen.findByText(/One or more medicines have a blank Qty\./);
+    expect(quantityWarning.closest('[role="status"]')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Complete visit' })).toBeEnabled();
   });
 
   it('sorts favorite templates before other templates in the sidebar', () => {
@@ -560,6 +846,28 @@ describe('ConsultationWorkspace care templates', () => {
 
     expect(onNavigate).toHaveBeenCalledWith('Appointments');
     expect(sessionStorage.getItem('doctor.consultation-draft.appointment-1')).toBe(savedDraft);
+  });
+
+  it('prompts before discarding dirty consultation edits and clears only after confirmation', async () => {
+    const onNavigate = vi.fn();
+    renderEditableWorkspace({ onNavigate });
+    await screen.findByText('Consultation draft');
+    fireEvent.change(screen.getByRole('textbox', { name: 'Chief complaint' }), {
+      target: { value: 'New complaint' },
+    });
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+
+    expect(confirm).toHaveBeenCalledWith('Discard unsaved consultation changes?');
+    expect(onNavigate).not.toHaveBeenCalled();
+    expect(sessionStorage.getItem('doctor.consultation-draft.appointment-1')).not.toBeNull();
+
+    confirm.mockReturnValue(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(onNavigate).toHaveBeenCalledWith('Appointments');
+    expect(sessionStorage.getItem('doctor.consultation-draft.appointment-1')).toBeNull();
+    confirm.mockRestore();
   });
 
   it('opens the prescription PDF in a modal without changing the consultation form', async () => {
@@ -767,8 +1075,9 @@ describe('ConsultationWorkspace care templates', () => {
     expect(screen.queryByText('Page 1 of 2')).not.toBeInTheDocument();
   });
 
-  it('previews templates from Browse all templates before applying', () => {
-    render(<ConsultationWorkspace embedded careTemplates={[template]} />);
+  it('previews templates from Browse all templates before applying', async () => {
+    renderEditableWorkspace({ careTemplates: [template] });
+    await screen.findByText('Consultation draft');
 
     fireEvent.click(screen.getAllByRole('button', { name: /Browse all templates/ })[0]);
     fireEvent.click(screen.getAllByRole('button', { name: 'Preview Seasonal care template' })[1]);
@@ -779,11 +1088,9 @@ describe('ConsultationWorkspace care templates', () => {
     expect(screen.queryByRole('dialog', { name: 'Seasonal care' })).not.toBeInTheDocument();
   });
 
-  it('appends only checked medicines from the preview', () => {
-    render(
-      <ConsultationWorkspace
-        embedded
-        careTemplates={[{
+  it('appends only checked medicines from the preview', async () => {
+    renderEditableWorkspace({
+      careTemplates: [{
           ...template,
           medicines: [
             ...template.medicines,
@@ -797,9 +1104,9 @@ describe('ConsultationWorkspace care templates', () => {
               quantity: 10,
             },
           ],
-        }]}
-      />,
-    );
+        }],
+    });
+    await screen.findByText('Consultation draft');
 
     fireEvent.click(screen.getByRole('button', { name: 'Preview Seasonal care template' }));
     fireEvent.click(screen.getByRole('checkbox', { name: 'Include Cetirizine' }));
@@ -874,20 +1181,18 @@ describe('ConsultationWorkspace care templates', () => {
     );
   });
 
-  it('applies advice-only templates through the preview modal', () => {
-    render(
-      <ConsultationWorkspace
-        embedded
-        patient={{ name: 'Test Patient' }}
-        careTemplates={[{
+  it('applies advice-only templates through the preview modal', async () => {
+    renderEditableWorkspace({
+      patient: { name: 'Test Patient' },
+      careTemplates: [{
           id: 'advice-only',
           name: 'Advice only',
           category: 'General Medicine',
           instructions: 'Rest and hydrate',
           medicines: [],
-        }]}
-      />,
-    );
+        }],
+    });
+    await screen.findByText('Consultation draft');
 
     fireEvent.click(screen.getByRole('button', { name: 'Preview Advice only template' }));
     fireEvent.click(screen.getByRole('button', { name: 'Apply to consultation' }));
@@ -896,5 +1201,28 @@ describe('ConsultationWorkspace care templates', () => {
       'Instructions applied from Advice only; this template has no medicines.',
     )).toBeInTheDocument();
     expect(screen.getByLabelText('Care advice')).toHaveValue('Rest and hydrate');
+  });
+
+  it('merges advice by clauses rather than suppressing contained text', async () => {
+    renderEditableWorkspace({
+      careTemplates: [{
+        id: 'advice-merge',
+        name: 'Advice merge',
+        category: 'General Medicine',
+        instructions: 'Take medicine; Stay hydrated.',
+        medicines: [],
+      }],
+    });
+    await screen.findByText('Consultation draft');
+    fireEvent.click(screen.getByRole('button', { name: /Advice & follow-up/ }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Care advice' }), {
+      target: { value: 'Take medicine with food.' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Preview Advice merge template' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Apply to consultation' }));
+
+    expect(screen.getByRole('textbox', { name: 'Care advice' })).toHaveValue(
+      'Take medicine with food.\n\nTake medicine\nStay hydrated.',
+    );
   });
 });

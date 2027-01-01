@@ -6,6 +6,8 @@ import java.sql.Timestamp;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
+import java.time.LocalDate;
+import java.time.ZoneId;
 
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -18,6 +20,8 @@ import com.hms.common.response.PageResponse;
 import com.hms.modules.appointment.dto.response.AppointmentResponse;
 import com.hms.modules.appointment.service.AppointmentService;
 import com.hms.modules.doctor.dto.response.DoctorPortalDiagnosticResponse;
+import com.hms.modules.doctor.dto.response.DoctorPortalDiagnosticsPageResponse;
+import com.hms.modules.doctor.dto.response.DoctorPortalDashboardSummaryResponse;
 import com.hms.modules.doctor.dto.response.DoctorPortalPatientResponse;
 import com.hms.modules.audit.service.AuditService;
 import com.hms.security.AuthorizationService;
@@ -38,11 +42,44 @@ public class DoctorPortalService {
                        coalesce(contact.contact_value, '') AS phone,
                        d.name AS department,
                        a.scheduled_start_at AS last_visit,
-                       p.status
+                       p.status,
+                       EXISTS (
+                           SELECT 1
+                           FROM opd_visits followup_visit
+                           JOIN consultations followup_consultation
+                             ON followup_consultation.opd_visit_id = followup_visit.id
+                           WHERE followup_visit.patient_id = p.id
+                             AND followup_visit.organization_id = a.organization_id
+                             AND followup_visit.branch_id = a.branch_id
+                             AND followup_visit.doctor_id = portal_doctor.user_id
+                             AND followup_consultation.status = 'COMPLETED'
+                             AND followup_consultation.follow_up_required = true
+                             AND followup_consultation.follow_up_date <=
+                                 (CURRENT_TIMESTAMP AT TIME ZONE coalesce(branch.timezone, 'UTC'))::date
+                       ) AS follow_up_due,
+                       EXISTS (
+                           SELECT 1
+                           FROM opd_visits monthly_visit
+                           WHERE monthly_visit.patient_id = p.id
+                             AND monthly_visit.organization_id = a.organization_id
+                             AND monthly_visit.branch_id = a.branch_id
+                             AND monthly_visit.doctor_id = portal_doctor.user_id
+                             AND monthly_visit.status IN ('WAITING', 'IN_CONSULTATION', 'COMPLETED')
+                             AND monthly_visit.created_at >=
+                                 (date_trunc('month',
+                                     CURRENT_TIMESTAMP AT TIME ZONE coalesce(branch.timezone, 'UTC'))
+                                     AT TIME ZONE coalesce(branch.timezone, 'UTC'))
+                             AND monthly_visit.created_at <
+                                 ((date_trunc('month',
+                                     CURRENT_TIMESTAMP AT TIME ZONE coalesce(branch.timezone, 'UTC'))
+                                     + interval '1 month') AT TIME ZONE coalesce(branch.timezone, 'UTC'))
+                       ) AS visited_this_month
                 FROM appointments a
                 JOIN patients p ON p.id = a.patient_id AND p.organization_id = a.organization_id
                 LEFT JOIN gender_masters gm ON gm.id = p.gender_id
                 LEFT JOIN departments d ON d.id = a.department_id
+                LEFT JOIN doctor_profiles portal_doctor ON portal_doctor.id = a.doctor_id
+                LEFT JOIN branches branch ON branch.id = a.branch_id
                 LEFT JOIN LATERAL (
                     SELECT c.contact_value
                     FROM patient_contacts c
@@ -67,14 +104,17 @@ public class DoctorPortalService {
                 SELECT concat('LAB:', loi.id) AS id,
                        coalesce(nullif(loi.test_name_snapshot, ''), lo.order_number, 'Lab order') AS name,
                        'PATHOLOGY' AS department,
-                       CASE
-                           WHEN lrep.finalized_at IS NOT NULL OR lr.finalized_at IS NOT NULL
-                             OR upper(coalesce(lrep.status, '')) IN ('FINALIZED', 'AMENDED', 'COMPLETED')
-                             OR upper(coalesce(lr.status, '')) IN ('FINALIZED', 'AMENDED', 'COMPLETED')
-                           THEN coalesce(nullif(lr.result_summary, ''),
-                                          nullif(result_values.summary, ''),
-                                          'No result details available.')
-                           ELSE 'Pending validation'
+                       CASE WHEN ? THEN
+                           CASE
+                               WHEN lrep.finalized_at IS NOT NULL OR lr.finalized_at IS NOT NULL
+                                 OR upper(coalesce(lrep.status, '')) IN ('FINALIZED', 'AMENDED', 'COMPLETED')
+                                 OR upper(coalesce(lr.status, '')) IN ('FINALIZED', 'AMENDED', 'COMPLETED')
+                               THEN coalesce(nullif(lr.result_summary, ''),
+                                              nullif(result_values.summary, ''),
+                                              'No result details available.')
+                               ELSE 'Pending validation'
+                           END
+                           ELSE NULL
                        END AS result,
                        CASE
                            WHEN lrep.finalized_at IS NOT NULL OR lr.finalized_at IS NOT NULL
@@ -173,12 +213,15 @@ public class DoctorPortalService {
                 SELECT concat('RAD:', coalesce(rs.id, ro.id)) AS id,
                        coalesce(rp.name, 'Radiology study') AS name,
                        'RADIOLOGY' AS department,
-                       CASE
-                           WHEN rr.finalized_at IS NOT NULL OR rr.amended_at IS NOT NULL
-                             OR upper(coalesce(rr.status, '')) IN ('FINALIZED', 'AMENDED', 'COMPLETED')
-                           THEN coalesce(nullif(rr.impression, ''), nullif(rr.findings, ''),
-                                         'No result details available.')
-                           ELSE 'Pending validation'
+                       CASE WHEN ? THEN
+                           CASE
+                               WHEN rr.finalized_at IS NOT NULL OR rr.amended_at IS NOT NULL
+                                 OR upper(coalesce(rr.status, '')) IN ('FINALIZED', 'AMENDED', 'COMPLETED')
+                               THEN coalesce(nullif(rr.impression, ''), nullif(rr.findings, ''),
+                                             'No result details available.')
+                               ELSE 'Pending validation'
+                           END
+                           ELSE NULL
                        END AS result,
                        CASE
                            WHEN rr.finalized_at IS NOT NULL OR rr.amended_at IS NOT NULL
@@ -316,12 +359,60 @@ public class DoctorPortalService {
     }
 
     @Transactional(readOnly = true)
+    public DoctorPortalDashboardSummaryResponse dashboardSummary() {
+        requireDoctorPermission("APPOINTMENT_VIEW");
+        UUID organizationId = authorization.requireOrganizationId();
+        UUID branchId = authorization.requireBranchId();
+        UUID doctorId = requireDoctorId();
+        UUID userId = authorization.currentUserId();
+        String timezoneName = jdbc.queryForObject(
+                "SELECT timezone FROM branches WHERE id = ?", String.class, branchId);
+        ZoneId zone = ZoneId.of(timezoneName == null || timezoneName.isBlank() ? "UTC" : timezoneName);
+        var counts = jdbc.queryForMap("""
+                SELECT count(DISTINCT patient_id) AS assigned_patients,
+                       count(*) AS appointments,
+                       count(*) FILTER (WHERE status IN ('CHECKED_IN', 'WAITING', 'IN_CONSULTATION'))
+                           AS pending_consults
+                FROM appointments
+                WHERE organization_id = ? AND branch_id = ? AND doctor_id = ?
+                """, organizationId, branchId, doctorId);
+        LocalDate today = LocalDate.now(zone);
+        long completedToday = jdbc.queryForObject("""
+                SELECT count(*)
+                FROM opd_visits
+                WHERE organization_id = ? AND branch_id = ? AND doctor_id = ?
+                  AND status = 'COMPLETED'
+                  AND completed_at >= ? AND completed_at < ?
+                """, Long.class, organizationId, branchId, userId,
+                today.atStartOfDay(zone).toOffsetDateTime(),
+                today.plusDays(1).atStartOfDay(zone).toOffsetDateTime());
+        return new DoctorPortalDashboardSummaryResponse(
+                ((Number) counts.get("assigned_patients")).longValue(),
+                ((Number) counts.get("appointments")).longValue(),
+                ((Number) counts.get("pending_consults")).longValue(),
+                completedToday,
+                zone.getId());
+    }
+
+    @Transactional(readOnly = true)
     public PageResponse<DoctorPortalPatientResponse> listPatients(
             int page, int size, String query) {
+        return listPatients(page, size, query, "ALL");
+    }
+
+    @Transactional(readOnly = true)
+    public PageResponse<DoctorPortalPatientResponse> listPatients(
+            int page, int size, String query, String status) {
         requireDoctorPermission("APPOINTMENT_VIEW");
         UUID doctorId = requireDoctorId();
         UUID organizationId = authorization.requireOrganizationId();
         UUID branchId = authorization.requireBranchId();
+        String normalizedStatus = status == null || status.isBlank()
+                ? "ALL" : status.trim().toUpperCase(Locale.ROOT);
+        if (!List.of("ALL", "FOLLOW_UP_DUE", "VISITED_THIS_MONTH").contains(normalizedStatus)) {
+            throw new BusinessValidationException("INVALID_PATIENT_FILTER",
+                    "Patient filter must be ALL, FOLLOW_UP_DUE, or VISITED_THIS_MONTH");
+        }
         var pageable = PageRequests.of(page, boundedPageSize(size));
         String normalizedQuery = query == null || query.isBlank()
                 ? null : query.trim().toLowerCase(Locale.ROOT);
@@ -329,22 +420,30 @@ public class DoctorPortalService {
         long total = jdbc.queryForObject(
                 PATIENT_PAGE_CTE + """
                         SELECT count(*) FROM assigned
-                        WHERE (CAST(? AS text) IS NULL
+                        WHERE (? = 'ALL'
+                               OR (? = 'FOLLOW_UP_DUE' AND follow_up_due)
+                               OR (? = 'VISITED_THIS_MONTH' AND visited_this_month))
+                          AND (CAST(? AS text) IS NULL
                                OR lower(concat_ws(' ', uhid, full_name, phone, department)) LIKE ?)
                         """,
-                Long.class, organizationId, branchId, doctorId, normalizedQuery, queryPattern);
+                Long.class, organizationId, branchId, doctorId,
+                normalizedStatus, normalizedStatus, normalizedStatus, normalizedQuery, queryPattern);
         List<DoctorPortalPatientResponse> content = jdbc.query(
                 PATIENT_PAGE_CTE + """
                         SELECT uhid, patient_id, full_name, patient_age, patient_gender, phone,
                                department, last_visit, status
                         FROM assigned
-                        WHERE (CAST(? AS text) IS NULL
+                        WHERE (? = 'ALL'
+                               OR (? = 'FOLLOW_UP_DUE' AND follow_up_due)
+                               OR (? = 'VISITED_THIS_MONTH' AND visited_this_month))
+                          AND (CAST(? AS text) IS NULL
                                OR lower(concat_ws(' ', uhid, full_name, phone, department)) LIKE ?)
                         ORDER BY last_visit DESC NULLS LAST, patient_id
                         OFFSET ? LIMIT ?
                         """,
                 (result, rowNumber) -> mapPatient(result),
-                organizationId, branchId, doctorId, normalizedQuery, queryPattern,
+                organizationId, branchId, doctorId,
+                normalizedStatus, normalizedStatus, normalizedStatus, normalizedQuery, queryPattern,
                 pageable.getOffset(), pageable.getPageSize());
         return PageResponse.of(content, pageable.getPageNumber(), pageable.getPageSize(), total,
                 pageCount(total, pageable.getPageSize()));
@@ -359,6 +458,21 @@ public class DoctorPortalService {
     @Transactional(readOnly = true)
     public PageResponse<DoctorPortalDiagnosticResponse> listDiagnostics(
             int page, int size, String department, String query, String scope) {
+        return listDiagnostics(page, size, department, query, scope,
+                authorization.hasPermission("LAB_RESULT_VIEW"));
+    }
+
+    @Transactional(readOnly = true)
+    public DoctorPortalDiagnosticsPageResponse listDiagnosticsPage(
+            int page, int size, String department, String query, String scope) {
+        boolean canViewResults = authorization.hasPermission("LAB_RESULT_VIEW");
+        return new DoctorPortalDiagnosticsPageResponse(
+                listDiagnostics(page, size, department, query, scope, canViewResults),
+                canViewResults);
+    }
+
+    private PageResponse<DoctorPortalDiagnosticResponse> listDiagnostics(
+            int page, int size, String department, String query, String scope, boolean canViewResults) {
         requireDoctorPermission("DOCTOR_CLINICAL_RECORD_VIEW");
         UUID organizationId = authorization.requireOrganizationId();
         UUID branchId = authorization.requireBranchId();
@@ -384,7 +498,9 @@ public class DoctorPortalService {
         String queryPattern = normalizedQuery == null ? null : "%" + normalizedQuery + "%";
         Object[] cteArguments = {
                 userId,
+                canViewResults,
                 organizationId, branchId, normalizedScope, userId,
+                canViewResults,
                 organizationId, branchId, normalizedScope, userId
         };
         Object[] filterArguments = {

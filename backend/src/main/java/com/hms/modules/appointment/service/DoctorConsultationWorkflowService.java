@@ -77,11 +77,13 @@ public class DoctorConsultationWorkflowService {
         this.radiologyOrders = radiologyOrders;
     }
 
-    @Transactional(readOnly = true)
+    @Transactional
     public Workspace get(UUID appointmentId) {
         authorization.requireRole("DOCTOR");
         authorization.requirePermission("APPOINTMENT_VIEW");
-        var appointment = requireAssignedAppointment(appointmentId, false);
+        lockAppointment(appointmentId);
+        AppointmentResponse appointment = requireAssignedAppointment(appointmentId, true);
+        appointment = ensureCheckedIn(appointment);
         OpdVisit visit = visits.findByAppointmentId(appointmentId).orElse(null);
         if (visit == null) return new Workspace(appointment, null, null);
         requireAssignedVisit(appointment, visit);
@@ -99,18 +101,14 @@ public class DoctorConsultationWorkflowService {
         authorization.requirePermission("CONSULTATION_CREATE");
         lockAppointment(appointmentId);
         AppointmentResponse appointment = requireAssignedAppointment(appointmentId, true);
-        if ("CANCELLED".equals(appointment.status()) || "NO_SHOW".equals(appointment.status())
-                || "COMPLETED".equals(appointment.status())) {
+        if ("CANCELLED".equals(appointment.status()) || "COMPLETED".equals(appointment.status())) {
             throw new BusinessValidationException("APPOINTMENT_NOT_STARTABLE",
                     "This appointment cannot be started");
         }
-        if (!List.of("CHECKED_IN", "WAITING", "IN_CONSULTATION").contains(appointment.status())) {
-            throw new BusinessValidationException("APPOINTMENT_NOT_CHECKED_IN",
-                    "Check in the appointment before starting the consultation");
-        }
+        appointment = ensureCheckedIn(appointment);
         OpdVisit visit = visits.findByAppointmentId(appointmentId).orElseThrow(() ->
                 new BusinessValidationException("APPOINTMENT_NOT_CHECKED_IN",
-                        "Check in the appointment before starting the consultation"));
+                        "The assigned appointment check-in could not be completed"));
         requireAssignedVisit(appointment, visit);
         if (!"IN_CONSULTATION".equals(visit.getStatus())) {
             if (!List.of("REGISTERED", "WAITING").contains(visit.getStatus())) {
@@ -137,6 +135,25 @@ public class DoctorConsultationWorkflowService {
         }
         return new Workspace(appointments.get(appointmentId), visit.getId(),
                 withDetails(consultation, visit.getId(), null));
+    }
+
+    private AppointmentResponse ensureCheckedIn(AppointmentResponse appointment) {
+        if ("CANCELLED".equals(appointment.status()) || "COMPLETED".equals(appointment.status())) {
+            return appointment;
+        }
+        boolean alreadyCheckedIn = appointment.checkedInAt() != null
+                || List.of("CHECKED_IN", "WAITING", "IN_CONSULTATION", "IN_PROGRESS")
+                        .contains(appointment.status());
+        if (!alreadyCheckedIn) {
+            appointment = appointments.autoCheckInFromDoctorWorkflow(appointment.id());
+        }
+        if (visits.findByAppointmentId(appointment.id()).isEmpty()) {
+            opdVisits.createCheckedInAppointmentVisit(new com.hms.modules.opd.dto.request.OpdVisitRequest(
+                    appointment.organizationId(), appointment.branchId(), appointment.patientId(),
+                    authorization.currentUserId(), appointment.departmentId(), appointment.id(),
+                    null, "REGISTERED", Instant.now()));
+        }
+        return appointment;
     }
 
     @Transactional

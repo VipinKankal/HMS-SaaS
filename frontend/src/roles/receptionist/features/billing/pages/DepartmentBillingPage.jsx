@@ -5,8 +5,8 @@ import { X, Eye, Clock3, ScanLine, CheckCircle2, FlaskConical, ClipboardList } f
 
 import { fetchBillingRecords } from '../services/billingApi';
 import { fetchPatientDirectory } from '../../patients/services/patientApi';
-import { getSessionManager } from '../../../../../services/sessionManager';
 import PatientServiceBookingModal from '../components/PatientServiceBookingModal';
+import { getSessionManager, hasSessionPermission } from '../../../../../services/sessionManager';
 
 const DEPARTMENT_BILLING_PAGE_SIZE = 10;
 
@@ -26,6 +26,12 @@ function patientName(patient) {
 
 export default function DepartmentBillingPage({ type, onToast }) {
   const isLab = type === 'LABORATORY';
+  const canViewLabReports = hasSessionPermission('RECEPTIONIST', 'LAB_RESULT_VIEW');
+  const canViewRadiologyStudies = hasSessionPermission('RECEPTIONIST', 'PACS_VIEW');
+  const canViewRadiologyReports = hasSessionPermission('RECEPTIONIST', 'RADIOLOGY_REPORT_VIEW');
+  const canViewReports = isLab
+    ? canViewLabReports
+    : canViewRadiologyStudies && canViewRadiologyReports;
   const [records, setRecords] = useState([]);
   const [patientNames, setPatientNames] = useState(new Map());
   const [bookingIds, setBookingIds] = useState(new Map());
@@ -92,8 +98,11 @@ export default function DepartmentBillingPage({ type, onToast }) {
         }
       }
       const statuses = new Map();
+      if (!canViewReports) {
+        bookingRecordMap.forEach((_, billId) => statuses.set(billId, 'Unavailable'));
+      }
       await Promise.all(
-        [...bookingRecordMap.entries()].map(async ([billId, booking]) => {
+        (canViewReports ? [...bookingRecordMap.entries()] : []).map(async ([billId, booking]) => {
           try {
             const sessionManager = getSessionManager('RECEPTIONIST');
             if (isLab) {
@@ -144,7 +153,7 @@ export default function DepartmentBillingPage({ type, onToast }) {
     } finally {
       if (!signal?.aborted) setLoading(false);
     }
-  }, [isLab, type]);
+  }, [canViewReports, isLab, type]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -190,6 +199,10 @@ export default function DepartmentBillingPage({ type, onToast }) {
       let report = null;
 
       if (isLab) {
+        if (!canViewLabReports) {
+          setViewError('Lab report viewing is not available for your role.');
+          return;
+        }
         const response = await sessionManager.apiFetch(
           `/api/v1/lab-reports/order/${encodeURIComponent(booking.id)}`
         );
@@ -201,6 +214,10 @@ export default function DepartmentBillingPage({ type, onToast }) {
         }
         report = body?.data ?? body;
       } else {
+        if (!canViewRadiologyStudies || !canViewRadiologyReports) {
+          setViewError('Radiology report viewing is not available for your role.');
+          return;
+        }
         const studiesResponse = await sessionManager.apiFetch(
           `/api/v1/radiology/studies?orderId=${encodeURIComponent(booking.id)}&page=0&size=100`
         );
@@ -403,9 +420,7 @@ export default function DepartmentBillingPage({ type, onToast }) {
                     <th>DATE</th>
                     <th>AMOUNT</th>
                     <th>REPORT STATUS</th>
-                    <th>
-                      <span className="billing-sr-only">Actions</span>
-                    </th>
+                    {canViewReports && <th><span className="billing-sr-only">Actions</span></th>}
                   </tr>
                 </thead>
                 <tbody>
@@ -430,23 +445,25 @@ export default function DepartmentBillingPage({ type, onToast }) {
                             {reportStatus}
                           </span>
                         </td>
-                        <td>
-                          <button
-                            type="button"
-                            className="billing-icon-action"
-                            onClick={() => openReport(record)}
-                            aria-label={`View report or image for ${bookingIds.get(record.id) || record.billNumber || 'booking'}`}
-                            title="View report or image"
-                          >
-                            <Eye aria-hidden="true" />
-                          </button>
-                        </td>
+                        {canViewReports && (
+                          <td>
+                            <button
+                              type="button"
+                              className="billing-icon-action"
+                              onClick={() => openReport(record)}
+                              aria-label={`View report or image for ${bookingIds.get(record.id) || record.billNumber || 'booking'}`}
+                              title="View report or image"
+                            >
+                              <Eye aria-hidden="true" />
+                            </button>
+                          </td>
+                        )}
                       </tr>
                     );
                   })}
                   {!filteredRecords.length && (
                     <tr>
-                      <td colSpan="7" className="billing-empty-cell">
+                      <td colSpan={canViewReports ? 7 : 6} className="billing-empty-cell">
                         No {isLab ? 'laboratory' : 'radiology'} invoices found.
                       </td>
                     </tr>

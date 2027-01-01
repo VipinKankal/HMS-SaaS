@@ -62,11 +62,16 @@ class DoctorInvestigationSearchServiceTest {
         ArgumentCaptor<Object[]> countParameters = ArgumentCaptor.forClass(Object[].class);
         verify(jdbc).queryForObject(countSql.capture(), eq(Long.class), countParameters.capture());
         assertThat(countSql.getValue()).contains("lab_test_masters", "radiology_procedures")
-                .contains("status = 'ACTIVE'", "organization_id = ?", "branch_id = ?");
+                .contains("status = 'ACTIVE'", "organization_id = ?", "branch_id = ?",
+                        "deleted_at is null")
+                .doesNotContain("price");
         assertThat(countParameters.getValue()).contains(organizationId, branchId, "", "ALL");
         ArgumentCaptor<Object[]> itemParameters = ArgumentCaptor.forClass(Object[].class);
-        verify(jdbc).query(anyString(), org.mockito.ArgumentMatchers
+        ArgumentCaptor<String> itemSql = ArgumentCaptor.forClass(String.class);
+        verify(jdbc).query(itemSql.capture(), org.mockito.ArgumentMatchers
                 .<RowMapper<InvestigationCatalogItemResponse>>any(), itemParameters.capture());
+        assertThat(itemSql.getValue()).contains("deleted_at is null", "limit ? offset ?")
+                .doesNotContain("price");
         assertThat(itemParameters.getValue()).contains(5, 0);
     }
 

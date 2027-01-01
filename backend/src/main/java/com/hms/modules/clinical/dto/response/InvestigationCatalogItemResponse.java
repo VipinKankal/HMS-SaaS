@@ -8,4 +8,4 @@ public record InvestigationCatalogItemResponse(
         String modality,
         String source,
         String code
-) { }
+) {}

@@ -98,6 +98,32 @@ describe('PatientManagement', () => {
     expect(await screen.findByText('Aniket Kankal')).toBeInTheDocument();
   });
 
+  it('contains the patient table in a horizontally scrollable wrapper', async () => {
+    fetchPatientDirectory.mockResolvedValue({
+      content: [
+        {
+          id: 'patient-1',
+          uhid: 'UHID000001',
+          firstName: 'Test',
+          lastName: 'Patient',
+          status: 'ACTIVE',
+        },
+      ],
+      totalElements: 24,
+      totalPages: 3,
+    });
+
+    renderWithRouter(<PatientManagement />);
+
+    const table = await screen.findByRole('table');
+    await screen.findByText('Test Patient');
+    expect(table.parentElement).toHaveClass('patient-records-table-scroll');
+    expect(table).toHaveClass('patient-records-table');
+    const pagination = screen.getByRole('navigation', { name: 'Patient records pagination' });
+    expect(pagination).toHaveClass('patient-records-pagination-controls');
+    expect(pagination.parentElement).toHaveClass('patient-records-pagination');
+  });
+
   it('routes standard and emergency registration actions to their handlers', async () => {
     fetchPatientDirectory.mockResolvedValue({ content: [], totalElements: 0 });
     const onNewPatient = vi.fn();

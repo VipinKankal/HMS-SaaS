@@ -35,6 +35,8 @@ describe('fetchDoctorAppointments', () => {
               patientMrn: 'MRN-001',
               patientName: 'Patient One',
               scheduledStartAt: '2025-09-27T03:30:00Z',
+              checkedInAt: '2025-09-27T03:35:00Z',
+              autoCheckedIn: true,
               consultationType: 'FOLLOW_UP',
               consultationFee: 650,
               currency: 'INR',
@@ -53,6 +55,8 @@ describe('fetchDoctorAppointments', () => {
         consultationFee: 650,
         currency: 'INR',
         status: 'Upcoming',
+        checkedInAt: '2025-09-27T03:35:00Z',
+        autoCheckedIn: true,
         readOnlyFee: true,
       },
     ]);
@@ -113,10 +117,11 @@ describe('fetchDoctorAppointments', () => {
     });
 
     const result = await fetchDoctorAppointmentsPage({
-      page: 2,
+      page: 1,
       size: 7,
       status: 'WAITING',
-      query: 'Patient Eight',
+      type: 'FOLLOW_UP',
+      query: 'Rohan Suresh Patil',
     });
 
     expect(result).toMatchObject({
@@ -128,7 +133,25 @@ describe('fetchDoctorAppointments', () => {
     });
     expect(roleApiFetch).toHaveBeenCalledWith(
       'DOCTOR',
-      '/api/v1/doctor/portal/appointments?page=1&size=7&status=WAITING&q=Patient+Eight',
+      '/api/v1/doctor/portal/appointments?page=1&size=7&status=WAITING&type=FOLLOW_UP&q=Rohan+Suresh+Patil',
+    );
+  });
+
+  it('uses zero-based server pages and surfaces endpoint errors without client-side fallback', async () => {
+    roleApiFetch.mockResolvedValue({
+      ok: false,
+      status: 404,
+      json: async () => ({ message: 'Doctor appointments endpoint unavailable.' }),
+    });
+
+    await expect(fetchDoctorAppointmentsPage({ page: 0 })).rejects.toMatchObject({
+      status: 404,
+      message: 'Doctor appointments endpoint unavailable.',
+    });
+    expect(roleApiFetch).toHaveBeenCalledTimes(1);
+    expect(roleApiFetch).toHaveBeenCalledWith(
+      'DOCTOR',
+      '/api/v1/doctor/portal/appointments?page=0&size=7',
     );
   });
 
@@ -202,7 +225,7 @@ describe('fetchDoctorAppointments', () => {
 
   it('searches the doctor-scoped in-house investigation catalog', async () => {
     const response = {
-      items: [{ id: 'catalog-1', name: 'CBC' }],
+      items: [{ id: 'catalog-1', name: 'CBC', price: 250 }],
       returnedCount: 1,
       totalCount: 5,
       hasMore: true,
@@ -218,6 +241,38 @@ describe('fetchDoctorAppointments', () => {
       'DOCTOR',
       '/api/v1/doctor/investigations/search?q=CBC&page=1&size=5',
     );
+  });
+
+  it('keeps unpriced catalog items and server pagination metadata', async () => {
+    roleApiFetch.mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        success: true,
+        data: {
+          items: [
+            { id: 'priced', name: 'CBC' },
+            { id: 'null-price', name: 'Panel' },
+            { id: 'missing-price', name: 'Scan' },
+            { id: 'zero-price', name: 'Zero' },
+          ],
+          returnedCount: 4,
+          totalCount: 7,
+          hasMore: true,
+        },
+      }),
+    });
+
+    await expect(searchDoctorInvestigations('')).resolves.toEqual({
+      items: [
+        { id: 'priced', name: 'CBC' },
+        { id: 'null-price', name: 'Panel' },
+        { id: 'missing-price', name: 'Scan' },
+        { id: 'zero-price', name: 'Zero' },
+      ],
+      returnedCount: 4,
+      totalCount: 7,
+      hasMore: true,
+    });
   });
 
   it('requests the default five-item catalog page and supports page and modality parameters', async () => {

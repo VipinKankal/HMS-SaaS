@@ -957,6 +957,62 @@ class AppointmentConcurrencyIntegrationTests {
     }
 
     @Test
+    void cancellingCheckedInAppointmentPersistsCancellationOfUnpaidInvoice() {
+        Fixture f = fixture();
+        authenticateAs(f.organization(), f.branch(), f.user(), Set.of(
+                "APPOINTMENT_CREATE", "APPOINTMENT_VIEW", "APPOINTMENT_UPDATE",
+                "APPOINTMENT_CANCEL", "APPOINTMENT_CHECK_IN",
+                "APPOINTMENT_AVAILABILITY_OVERRIDE", "PATIENT_BILL_CREATE",
+                "PATIENT_PAYMENT_CREATE", "PATIENT_BILL_VIEW", "PATIENT_PAYMENT_VIEW",
+                "DOCTOR_VIEW", "DEPARTMENT_VIEW"));
+        try {
+            var appointment = service.create(f.request());
+            service.confirm(appointment.id());
+            service.checkIn(appointment.id());
+
+            var issuedBill = jdbc.queryForMap(
+                    "select status, paid_amount, outstanding_amount from patient_bills where appointment_id=?",
+                    appointment.id());
+            assertThat(issuedBill.get("status")).isEqualTo("ISSUED");
+            assertThat((java.math.BigDecimal) issuedBill.get("paid_amount")).isZero();
+            assertThat((java.math.BigDecimal) issuedBill.get("outstanding_amount"))
+                    .isEqualByComparingTo("500");
+
+            assertThat(service.cancel(appointment.id()).status()).isEqualTo("CANCELLED");
+
+            var cancelledBill = jdbc.queryForMap(
+                    "select status, paid_amount, outstanding_amount from patient_bills where appointment_id=?",
+                    appointment.id());
+            assertThat(cancelledBill.get("status")).isEqualTo("CANCELLED");
+            assertThat((java.math.BigDecimal) cancelledBill.get("paid_amount")).isZero();
+            assertThat((java.math.BigDecimal) cancelledBill.get("outstanding_amount")).isZero();
+        } finally {
+            SecurityContextHolder.clearContext();
+        }
+    }
+
+    @Test
+    void doctorAppointmentSearchMatchesEveryTokenAcrossThePatientName() {
+        Fixture f = fixture();
+        authenticate(f);
+        try {
+            jdbc.update(
+                    "update patients set first_name='Rohan', middle_name='Suresh', last_name='Patil' "
+                            + "where id=? and organization_id=? and branch_id=?",
+                    f.request().patientId(), f.organization(), f.branch());
+            var appointment = service.create(f.request());
+
+            var results = service.list(null, null, null, null, null, null, 0, 7,
+                    "Rohan Suresh Patil", null);
+
+            assertThat(results.content()).singleElement()
+                    .satisfies(item -> assertThat(item.id()).isEqualTo(appointment.id()));
+        } finally {
+            SecurityContextHolder.clearContext();
+        }
+    }
+
+    @Test
     void appointmentAndBillingAccessIsDeniedAcrossOrganizationsAndBranches() {
         Fixture f = fixture();
         UUID methodId = createPaymentMethod(f.organization(), "ACTIVE");
@@ -1115,10 +1171,15 @@ class AppointmentConcurrencyIntegrationTests {
     }
 
     private void authenticateAs(UUID organizationId, UUID branchId, UUID userId) {
+        authenticateAs(organizationId, branchId, userId, Set.of(
+                "APPOINTMENT_CREATE", "APPOINTMENT_VIEW", "APPOINTMENT_UPDATE",
+                "APPOINTMENT_AVAILABILITY_OVERRIDE", "PATIENT_BILL_CREATE", "PATIENT_PAYMENT_CREATE",
+                "PATIENT_BILL_VIEW", "PATIENT_PAYMENT_VIEW", "DOCTOR_VIEW", "DEPARTMENT_VIEW"));
+    }
+
+    private void authenticateAs(UUID organizationId, UUID branchId, UUID userId, Set<String> permissions) {
         var user = new AuthenticatedUser(userId, organizationId, branchId, Set.of("RECEPTIONIST"),
-                Set.of("APPOINTMENT_CREATE", "APPOINTMENT_VIEW", "APPOINTMENT_UPDATE",
-                        "APPOINTMENT_AVAILABILITY_OVERRIDE", "PATIENT_BILL_CREATE", "PATIENT_PAYMENT_CREATE",
-                        "PATIENT_BILL_VIEW", "PATIENT_PAYMENT_VIEW", "DOCTOR_VIEW", "DEPARTMENT_VIEW"), 0L);
+                permissions, 0L);
         SecurityContextHolder.getContext()
                 .setAuthentication(new UsernamePasswordAuthenticationToken(user, null, List.of()));
     }

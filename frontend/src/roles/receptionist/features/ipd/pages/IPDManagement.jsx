@@ -881,7 +881,7 @@ export function IPDManagement({
           </p>
         </div>
 
-        <div className="ipd-header-actions">
+        <div className="ipd-header-actions ipd-header-actions--wrap">
           {mayCreateAdmission && (
             <button
               type="button"

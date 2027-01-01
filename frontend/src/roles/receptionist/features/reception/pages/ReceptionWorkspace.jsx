@@ -108,7 +108,11 @@ function ReceptionOverview({ onNavigate, onToast }) {
         }
         if (patientsResult.status === 'fulfilled') {
           setPatientTotal(
-            patientsResult.value?.totalElements ?? patientsResult.value?.content?.length ?? 0
+            patientsResult.value?.filteredTotalElements
+              ?? patientsResult.value?.totalCount
+              ?? patientsResult.value?.totalElements
+              ?? patientsResult.value?.content?.length
+              ?? 0
           );
         }
         if (billsResult.status === 'fulfilled') {

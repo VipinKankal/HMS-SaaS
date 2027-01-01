@@ -178,6 +178,25 @@ describe('PatientProfile history journey', () => {
     expect(newConsultationRow).toHaveAttribute('aria-pressed', 'true');
   });
 
+  it('starts consultation for the selected latest history visit appointment', async () => {
+    const onStartConsultation = vi.fn();
+    mocks.fetchDoctorPatientHistory.mockResolvedValue({
+      visits: [
+        visit('older', '2025-04-26T10:30:00Z', 'Older visit'),
+        visit('latest', '2025-04-28T10:30:00Z', 'Latest visit'),
+      ],
+      labReportsError: '',
+    });
+    render(
+      <PatientProfile patient={patient} onStartConsultation={onStartConsultation} />,
+    );
+
+    await screen.findByRole('heading', { name: 'Visit date: 28 Apr 2025' });
+    fireEvent.click(screen.getByRole('button', { name: 'Start consultation' }));
+
+    expect(onStartConsultation).toHaveBeenCalledWith('appointment-latest');
+  });
+
   it('removes a concatenated chief complaint label from the displayed complaint', async () => {
     mocks.fetchDoctorPatientHistory.mockResolvedValue({
       visits: [visit('1', '2025-04-26T10:30:00Z', 'Chief complaintChief')],

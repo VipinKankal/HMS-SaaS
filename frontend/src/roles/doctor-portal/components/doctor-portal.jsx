@@ -54,6 +54,7 @@ import {
   fetchDoctorPatientsPage,
   fetchDoctorDiagnosticsPage,
   recordDoctorDiagnosticView,
+  fetchDoctorDashboardSummary,
 } from '../services/doctorPortalApi';
 import {
   createDoctorCareTemplate,
@@ -261,7 +262,7 @@ const navigation = [
 const doctorSectionPaths = {
   Dashboard: 'dashboard',
   Appointments: 'appointments',
-  'My Patients': 'patients',
+  'My Patients': 'my-patients',
   Consultations: 'consultations',
   'Patient History': 'patient-history',
   'Lab & Radiology': 'lab-radiology',
@@ -271,6 +272,7 @@ const ACTIVE_CONSULTATION_KEY = 'doctor.active-consultation-appointment-id';
 
 function sectionFromPath(pathname) {
   const sectionPath = pathname.split('/').filter(Boolean)[1];
+  if (sectionPath === 'patients') return 'My Patients';
   return (
     Object.entries(doctorSectionPaths).find(([, path]) => path === sectionPath)?.[0] || 'Dashboard'
   );
@@ -345,11 +347,11 @@ function Panel({ title, kicker, action, children, className = '' }) {
     </section>
   );
 }
-function PageHeading({ title, subtitle, action }) {
+function PageHeading({ title, subtitle, action, branding = 'Doctor Portal' }) {
   return (
     <div className="portal-page-heading">
       <div>
-        <p className="portal-kicker">CITY CARE HOSPITAL · MAIN BRANCH</p>
+        <p className="portal-kicker">{branding}</p>
         <h1>{title}</h1>
         <p>{subtitle}</p>
       </div>
@@ -357,17 +359,9 @@ function PageHeading({ title, subtitle, action }) {
     </div>
   );
 }
-function isTodayInHospitalTimezone(value) {
-  if (!value) return false;
-  const options = { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' };
-  return (
-    new Date(value).toLocaleDateString('en-CA', options) ===
-    new Date().toLocaleDateString('en-CA', options)
-  );
-}
-function hospitalTodayLabel() {
+function hospitalTodayLabel(timeZone = 'UTC') {
   return new Intl.DateTimeFormat('en-IN', {
-    timeZone: 'Asia/Kolkata',
+    timeZone,
     weekday: 'short',
     day: '2-digit',
     month: 'short',
@@ -404,6 +398,9 @@ export default function DoctorPortal() {
   const [appointmentsRevision, setAppointmentsRevision] = useState(0);
   const [appointmentsLoading, setAppointmentsLoading] = useState(false);
   const [appointmentsError, setAppointmentsError] = useState('');
+  const [dashboardSummary, setDashboardSummary] = useState(null);
+  const [dashboardSummaryLoading, setDashboardSummaryLoading] = useState(false);
+  const [dashboardSummaryError, setDashboardSummaryError] = useState('');
   const [doctorProfile, setDoctorProfile] = useState(null);
   const [doctorProfileError, setDoctorProfileError] = useState('');
   const [appointmentPageData, setAppointmentPageData] = useState(null);
@@ -452,6 +449,11 @@ export default function DoctorPortal() {
     if (toastTimer.current) window.clearTimeout(toastTimer.current);
     toastTimer.current = window.setTimeout(() => setToast(''), 2400);
   }, []);
+  const portalBranding = [
+    doctorProfile?.hospitalName,
+    doctorProfile?.branchName,
+  ].filter(Boolean).join(' · ') || 'Doctor Portal';
+  const branchTimeZone = dashboardSummary?.timeZone || doctorProfile?.timeZone || 'UTC';
   const openDiagnosticReport = async (item) => {
     if (!item.crossDoctor) {
       setReport(item);
@@ -498,6 +500,30 @@ export default function DoctorPortal() {
       controller.abort();
     };
   }, [hasDoctorAuth]);
+  useEffect(() => {
+    if (!hasDoctorAuth) return undefined;
+    let active = true;
+    const controller = new AbortController();
+    setDashboardSummaryLoading(true);
+    setDashboardSummaryError('');
+    fetchDoctorDashboardSummary({ signal: controller.signal })
+      .then((summary) => {
+        if (active) setDashboardSummary(summary);
+      })
+      .catch((failure) => {
+        if (active && !controller.signal.aborted) {
+          setDashboardSummary(null);
+          setDashboardSummaryError(failure.message || 'Doctor dashboard could not be loaded.');
+        }
+      })
+      .finally(() => {
+        if (active) setDashboardSummaryLoading(false);
+      });
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, [appointmentsRevision, hasDoctorAuth]);
   useEffect(() => {
     if (!getSessionManager('DOCTOR').getAuth()?.accessToken) return undefined;
     let active = true;
@@ -587,6 +613,11 @@ export default function DoctorPortal() {
       page: patientPage,
       size: 7,
       query: search,
+      status: filter === 'Follow-up Due'
+        ? 'FOLLOW_UP_DUE'
+        : filter === 'Visited this month'
+          ? 'VISITED_THIS_MONTH'
+          : 'ALL',
       signal: controller.signal,
     })
       .then((data) => {
@@ -626,7 +657,7 @@ export default function DoctorPortal() {
       active = false;
       controller.abort();
     };
-  }, [hasDoctorAuth, patientPage, search, section]);
+  }, [filter, hasDoctorAuth, patientPage, search, section]);
   useEffect(() => {
     if (!hasDoctorAuth || section !== 'Lab & Radiology') return undefined;
     let active = true;
@@ -992,7 +1023,9 @@ export default function DoctorPortal() {
                 <Icon size={18} />
                 <span>{name}</span>
                 {name === 'Appointments' && (
-                  <span className="portal-nav-count">{appointments.length}</span>
+                  <span className="portal-nav-count">
+                    {dashboardSummary?.appointments ?? (hasDoctorAuth ? '—' : appointments.length)}
+                  </span>
                 )}
               </button>
             ))}
@@ -1029,7 +1062,7 @@ export default function DoctorPortal() {
               <button className="portal-icon-button" aria-label="Notifications">
                 <Bell size={18} />
               </button>
-              <span className="portal-top-date">{hospitalTodayLabel()}</span>
+              <span className="portal-top-date">{hospitalTodayLabel(branchTimeZone)}</span>
             </div>
           </header>
           <ConsultationWorkspace
@@ -1086,7 +1119,9 @@ export default function DoctorPortal() {
               <Icon size={18} />
               <span>{name}</span>
               {name === 'Appointments' && (
-                <span className="portal-nav-count">{appointments.length}</span>
+                <span className="portal-nav-count">
+                  {dashboardSummary?.appointments ?? (hasDoctorAuth ? '—' : appointments.length)}
+                </span>
               )}
             </button>
           ))}
@@ -1127,42 +1162,48 @@ export default function DoctorPortal() {
             >
               <Bell size={18} />
             </button>
-            <span className="portal-top-date">{hospitalTodayLabel()}</span>
+            <span className="portal-top-date">{hospitalTodayLabel(branchTimeZone)}</span>
           </div>
         </header>
         <div className="portal-content">
           {section === 'Dashboard' && (
             <>
-              <PageHeading />
+              <PageHeading
+                title="Doctor Dashboard"
+                subtitle="A snapshot of your assigned care and today's work."
+                branding={portalBranding}
+              />
+              {dashboardSummaryLoading && <p role="status">Loading dashboard summary…</p>}
+              {dashboardSummaryError && (
+                <p className="portal-error" role="alert">{dashboardSummaryError}</p>
+              )}
+              {appointmentsLoading && <p role="status">Loading appointment details…</p>}
+              {appointmentsError && (
+                <p className="portal-error" role="alert">{appointmentsError}</p>
+              )}
               <div className="portal-stat-grid">
                 {[
                   {
                     label: 'Assigned patients',
-                    value: patients.length,
+                    value: dashboardSummary?.assignedPatients ?? '—',
                     icon: Users,
-                    note: 'From your assigned appointments',
+                    note: 'Patients with assigned appointments',
                   },
                   {
                     label: 'Appointments',
-                    value: appointments.length,
+                    value: dashboardSummary?.appointments ?? '—',
                     icon: CalendarDays,
-                    note: 'Across 4 departments',
+                    note: 'All assigned appointments',
                   },
                   {
                     label: 'Pending consults',
-                    value: appointments.filter((item) =>
-                      ['Waiting', 'In Consultation'].includes(item.status)
-                    ).length,
+                    value: dashboardSummary?.pendingConsults ?? '—',
                     icon: ClipboardList,
                     note: 'Ready for review',
                   },
                   {
                     label: 'Completed today',
-                    value: appointments.filter(
-                      (item) =>
-                        item.status === 'Completed' &&
-                        isTodayInHospitalTimezone(item.scheduledStartAt)
-                    ).length,
+                    value: dashboardSummary?.completedToday ?? '—',
                     icon: Activity,
                     note: 'On track for today',
                   },
@@ -1186,6 +1227,7 @@ export default function DoctorPortal() {
               <PageHeading
                 title="Appointments"
                 subtitle="View and manage your assigned patient appointments."
+                branding={portalBranding}
               />
               {appointmentsLoading && <p role="status">Loading assigned appointments…</p>}
               {appointmentsError && (
@@ -1200,7 +1242,7 @@ export default function DoctorPortal() {
                 </p>
               )}
 
-              <Panel kicker="TODAY · 27 SEP" title="Appointment list">
+              <Panel kicker="ASSIGNED APPOINTMENTS" title="Appointment list">
                 <div className="portal-toolbar">
                   <div className="portal-filter-pills">
                     {['All', 'Consultation', 'Follow-up', 'Waiting', 'Completed'].map((item) => (
@@ -1240,20 +1282,8 @@ export default function DoctorPortal() {
               <PageHeading
                 title="My Patients"
                 subtitle="Your assigned patient directory and follow-up status."
+                branding={portalBranding}
               />
-              <div className="portal-inline-stats">
-                <span>
-                  <b>{patientPageData?.totalElements ?? patients.length}</b> Assigned patients
-                </span>
-                <span>
-                  <b>{patients.filter((item) => item.status === 'Review due').length}</b> Follow-up
-                  due
-                </span>
-                <span>
-                  <b>{patients.filter((item) => item.lastVisit.includes('Apr')).length}</b> New this
-                  month
-                </span>
-              </div>
               <Panel kicker="ASSIGNED PANEL" title="Patient directory">
                 {portalListLoading && <p role="status">Loading patient page…</p>}
                 {portalListError && (
@@ -1263,7 +1293,7 @@ export default function DoctorPortal() {
                 )}
                 <div className="portal-toolbar">
                   <div className="portal-filter-pills">
-                    {['All Patients', 'Follow-up Due', 'New Patients'].map((item) => (
+                    {['All Patients', 'Follow-up Due', 'Visited this month'].map((item) => (
                       <button
                         key={item}
                         className={filter === item ? 'selected' : ''}
@@ -1294,7 +1324,9 @@ export default function DoctorPortal() {
               <PatientProfile
                 patient={historyPatient}
                 doctorProfile={doctorProfile}
-                onStartConsultation={() => navigate('Consultations')}
+                onStartConsultation={(appointmentId) => {
+                  if (appointmentId) navigate('Consultations', appointmentId);
+                }}
               />
             ) : (
               <Panel kicker="PATIENT RECORDS" title="Patient history">
@@ -1314,8 +1346,14 @@ export default function DoctorPortal() {
               <PageHeading
                 title="Lab & Radiology"
                 subtitle="Review diagnostic reports and imaging for this branch."
+                branding={portalBranding}
               />
               <Panel kicker="PATIENT RECORDS" title="Recent reports">
+                {diagnosticPageData?.resultPermissionGranted === false && (
+                  <p className="portal-error" role="alert">
+                    Result details are hidden. Your account is missing the LAB_RESULT_VIEW permission.
+                  </p>
+                )}
                 {portalListError && (
                   <div className="portal-diagnostic-error" role="alert">
                     <span>{portalListError}</span>
@@ -1483,6 +1521,7 @@ export default function DoctorPortal() {
               <PageHeading
                 title="My Templates"
                 subtitle="Reusable, doctor-private drafts for common care plans."
+                branding={portalBranding}
                 action={
                   <button
                     className="portal-primary-button"
@@ -1665,7 +1704,7 @@ export default function DoctorPortal() {
           <span>
             <ShieldCheck size={14} /> Patient information is protected
           </span>
-          <span>Careflow demo workspace · v1.2</span>
+          <span>{portalBranding}</span>
         </footer>
       </main>
       {report && (
@@ -1741,7 +1780,9 @@ export default function DoctorPortal() {
               )}
               <section className="portal-document-page-result">
                 <h4>Result / Instructions</h4>
-                <p>{report.result}</p>
+                <p>{report.resultPermissionGranted
+                  ? report.result || 'No result details available.'
+                  : 'Result details are unavailable because your account is missing the LAB_RESULT_VIEW permission.'}</p>
               </section>
               <footer className="portal-document-page-footer">
                 <span>{report.status ?? 'Released for clinician review'}</span>

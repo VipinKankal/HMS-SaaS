@@ -144,6 +144,20 @@ class OpdVisitServiceTest {
         assertThrows(ResourceNotFoundException.class, () -> service.get(id));
     }
 
+    @Test void doctorCannotReadAnotherDoctorsBranchVisit() {
+        UUID id = UUID.randomUUID();
+        UUID currentUser = UUID.randomUUID();
+        OpdVisit visit = new OpdVisit();
+        visit.setOrganizationId(organization);
+        visit.setBranchId(branch);
+        visit.setDoctorId(UUID.randomUUID());
+        when(repository.findById(id)).thenReturn(Optional.of(visit));
+        when(authorization.hasRole("DOCTOR")).thenReturn(true);
+        when(authorization.currentUserId()).thenReturn(currentUser);
+
+        assertThrows(ResourceNotFoundException.class, () -> service.get(id));
+    }
+
     @Test void foreignDoctorIsRejectedBeforeVisitOrAppointmentMutation() {
         UUID patient = UUID.randomUUID(), doctor = UUID.randomUUID();
         var request = new OpdVisitRequest(organization, branch, patient, doctor, null, null, null, null, null);

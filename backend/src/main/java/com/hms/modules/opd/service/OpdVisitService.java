@@ -54,8 +54,12 @@ public class OpdVisitService {
                 Sort.by(Sort.Direction.DESC, "createdAt"));
 
         authorization.requirePermission("OPD_VIEW");
+        UUID scopedDoctorId = doctorId;
+        if (authorization.hasRole("DOCTOR")) {
+            scopedDoctorId = authorization.currentUserId();
+        }
         var criteria = OpdVisitSpecifications.search(authorization.requireOrganizationId(),
-                authorization.requireBranchId(), patientId, doctorId, status,
+                authorization.requireBranchId(), patientId, scopedDoctorId, status,
                 from == null ? visitDate : from, to);
         Page<OpdVisit> results = repository.findAll(criteria, pageRequest);
         return PageResponse.from(results, OpdVisitMapper::toResponse);
@@ -197,7 +201,9 @@ public class OpdVisitService {
 
     private void requireScope(OpdVisit entity) {
         if (!authorization.requireOrganizationId().equals(entity.getOrganizationId())
-                || !authorization.requireBranchId().equals(entity.getBranchId()))
+                || !authorization.requireBranchId().equals(entity.getBranchId())
+                || (authorization.hasRole("DOCTOR")
+                    && !authorization.currentUserId().equals(entity.getDoctorId())))
             throw new ResourceNotFoundException(NOT_FOUND_CODE, "OPD visit not found");
     }
 
@@ -210,6 +216,10 @@ public class OpdVisitService {
     }
 
     private void validateReferences(OpdVisitRequest request, UUID organization) {
+        if (authorization.hasRole("DOCTOR")
+                && !authorization.currentUserId().equals(request.doctorId())) {
+            throw new ResourceNotFoundException(NOT_FOUND_CODE, "OPD visit not found");
+        }
         if (request.doctorId() != null)
             requireReference("users", request.doctorId(), organization, "DOCTOR_NOT_FOUND");
         if (request.departmentId() != null)

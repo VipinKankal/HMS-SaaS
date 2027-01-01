@@ -178,6 +178,32 @@ class DoctorIntegrationTests {
     }
 
     @Test
+    void dashboardCountsAndVisitedThisMonthFilterUseScopedLiveRecords() {
+        Fixture fix = fixture();
+        UUID visitedPatient = insertDiagnosticPatient(fix.organization(), fix.branch(), "UHID-DASH-VISITED");
+        UUID upcomingPatient = insertDiagnosticPatient(fix.organization(), fix.branch(), "UHID-DASH-UPCOMING");
+        jdbc.update(
+                "insert into appointments(id,organization_id,branch_id,patient_id,doctor_id,status,created_at,updated_at) values(?,?,?,?,?,'WAITING',now(),now())",
+                UUID.randomUUID(), fix.organization(), fix.branch(), visitedPatient, fix.doctor());
+        jdbc.update(
+                "insert into appointments(id,organization_id,branch_id,patient_id,doctor_id,status,created_at,updated_at) values(?,?,?,?,?,'CONFIRMED',now(),now())",
+                UUID.randomUUID(), fix.organization(), fix.branch(), upcomingPatient, fix.doctor());
+        jdbc.update(
+                "insert into opd_visits(id,organization_id,branch_id,patient_id,doctor_id,status,completed_at,created_at,updated_at) values(?,?,?,?,?,'COMPLETED',now(),now(),now())",
+                UUID.randomUUID(), fix.organization(), fix.branch(), visitedPatient, fix.user());
+        authenticate(fix, Set.of("APPOINTMENT_VIEW"));
+
+        var summary = portal.dashboardSummary();
+        var visited = portal.listPatients(0, 7, null, "VISITED_THIS_MONTH");
+
+        assertThat(summary.assignedPatients()).isEqualTo(2);
+        assertThat(summary.appointments()).isEqualTo(2);
+        assertThat(summary.pendingConsults()).isEqualTo(1);
+        assertThat(summary.completedToday()).isEqualTo(1);
+        assertThat(visited.content()).extracting("patientId").containsExactly(visitedPatient);
+    }
+
+    @Test
     void diagnosticScopeIncludesOwnAndAssignedPatientsAndAddsOtherDoctorsOnlyInAllBranch() {
         Fixture fix = fixture();
         UUID patient = insertDiagnosticPatient(fix.organization(), fix.branch(), "UHID-DIAG-1");
@@ -362,7 +388,7 @@ class DoctorIntegrationTests {
                 .singleElement().satisfies(item -> {
             assertThat(item.latestTest()).isEqualTo("Chest X-Ray");
             assertThat(item.department()).isEqualTo("RADIOLOGY");
-            assertThat(item.latestResult()).isEqualTo("Pending validation");
+            assertThat(item.latestResult()).isNull();
             assertThat(item.crossDoctor()).isTrue();
             assertThat(item.orderingDoctorId()).isEqualTo(otherDoctor);
             assertThat(item.orderId()).isEqualTo(unstudiedOrder);

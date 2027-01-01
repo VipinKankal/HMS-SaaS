@@ -146,6 +146,10 @@ export default function ConsultationWorkspace({
   careTemplates = [],
   embedded = false,
 }) {
+  const tenantBranding = [
+    doctorProfile?.hospitalName || hospital?.name,
+    doctorProfile?.branchName || hospital?.branchName,
+  ].filter(Boolean).join(' · ') || 'Doctor Portal'
   const [step, setStep] = useState(0)
   const [query, setQuery] = useState('')
   const [showAllTemplateMatches, setShowAllTemplateMatches] = useState(false)
@@ -1531,7 +1535,7 @@ export default function ConsultationWorkspace({
               <ShieldCheck size={14} /> Patient information is protected
             </span>
             <span>
-              Careflow demo workspace <i /> v1.2
+              {tenantBranding}
             </span>
           </footer>
         </div>

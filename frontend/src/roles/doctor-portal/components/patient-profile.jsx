@@ -201,7 +201,12 @@ export default function PatientProfile({ patient, doctorProfile, onStartConsulta
           >
             <ChevronLeft size={14} /> Back
           </button>
-          <button className="portal-row-button-ph" type="button" onClick={onStartConsultation}>
+          <button
+            className="portal-row-button-ph"
+            type="button"
+            disabled={!selectedVisit?.appointmentId}
+            onClick={() => onStartConsultation(selectedVisit?.appointmentId)}
+          >
             <Stethoscope size={14} /> Start consultation
           </button>
         </div>

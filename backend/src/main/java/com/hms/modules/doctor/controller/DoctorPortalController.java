@@ -15,7 +15,8 @@ import com.hms.common.response.PageResponse;
 import com.hms.common.web.RequestIdFilter;
 import com.hms.modules.appointment.dto.response.AppointmentResponse;
 import com.hms.modules.doctor.dto.request.DoctorDiagnosticViewRequest;
-import com.hms.modules.doctor.dto.response.DoctorPortalDiagnosticResponse;
+import com.hms.modules.doctor.dto.response.DoctorPortalDashboardSummaryResponse;
+import com.hms.modules.doctor.dto.response.DoctorPortalDiagnosticsPageResponse;
 import com.hms.modules.doctor.dto.response.DoctorPortalPatientResponse;
 import com.hms.modules.doctor.service.DoctorPortalService;
 
@@ -27,6 +28,13 @@ public class DoctorPortalController {
 
     public DoctorPortalController(DoctorPortalService service) {
         this.service = service;
+    }
+
+    @GetMapping("/summary")
+    public ResponseEntity<ApiResponse<DoctorPortalDashboardSummaryResponse>> summary(
+            @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
+        return ResponseEntity.ok(ApiResponse.success(
+                service.dashboardSummary(), "Doctor dashboard summary retrieved", requestId));
     }
 
     @GetMapping("/appointments")
@@ -47,13 +55,14 @@ public class DoctorPortalController {
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "7") int size,
             @RequestParam(required = false) String q,
+            @RequestParam(required = false) String status,
             @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
         return ResponseEntity.ok(ApiResponse.success(
-                service.listPatients(page, size, q), "Assigned patients retrieved", requestId));
+                service.listPatients(page, size, q, status), "Assigned patients retrieved", requestId));
     }
 
     @GetMapping("/diagnostics")
-    public ResponseEntity<ApiResponse<PageResponse<DoctorPortalDiagnosticResponse>>> diagnostics(
+    public ResponseEntity<ApiResponse<DoctorPortalDiagnosticsPageResponse>> diagnostics(
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "7") int size,
             @RequestParam(required = false) String department,
@@ -61,7 +70,7 @@ public class DoctorPortalController {
             @RequestParam(required = false) String scope,
             @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
         return ResponseEntity.ok(ApiResponse.success(
-                service.listDiagnostics(page, size, department, q, scope),
+                service.listDiagnosticsPage(page, size, department, q, scope),
                 "Assigned patient diagnostic records retrieved", requestId));
     }
 

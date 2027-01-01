@@ -30,6 +30,7 @@ import com.hms.modules.patient.entity.PatientVital;
 import com.hms.modules.patient.repository.PatientRepository;
 import com.hms.modules.patient.repository.PatientVitalRepository;
 import com.hms.modules.patient.service.PatientVitalService;
+import org.springframework.jdbc.core.JdbcTemplate;
 @ExtendWith(MockitoExtension.class)
 class PatientVitalServiceTest {
 
@@ -44,6 +45,9 @@ class PatientVitalServiceTest {
 
     @Mock
     private AuditService auditService;
+
+    @Mock
+    private JdbcTemplate jdbc;
 
     @InjectMocks
     private PatientVitalService service;
@@ -94,6 +98,66 @@ class PatientVitalServiceTest {
         service.listByPatient(patientId, 0, 20);
 
         verify(repository).findByPatientId(eq(patientId), any(Pageable.class));
+    }
+
+    @Test
+    void doctorVitalsAreLimitedToAssignedBranchVisits() {
+        UUID patientId = UUID.randomUUID();
+        UUID branchId = UUID.randomUUID();
+        UUID userId = UUID.randomUUID();
+        Patient patient = patient(patientId);
+        patient.setBranchId(branchId);
+        when(patientRepository.findById(patientId)).thenReturn(Optional.of(patient));
+        when(authorizationService.hasRole("DOCTOR")).thenReturn(true);
+        when(authorizationService.requireBranchId()).thenReturn(branchId);
+        when(authorizationService.currentUserId()).thenReturn(userId);
+        when(jdbc.queryForObject(any(String.class), eq(Integer.class), any(Object[].class))).thenReturn(1);
+        when(jdbc.queryForList(any(String.class), eq(UUID.class), any(Object[].class)))
+                .thenReturn(List.of(UUID.randomUUID()));
+        when(repository.findByPatientIdAndOpdVisitIdIn(eq(patientId), any(), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of()));
+
+        service.listByPatient(patientId, 0, 20);
+
+        verify(repository).findByPatientIdAndOpdVisitIdIn(eq(patientId), any(), any(Pageable.class));
+        org.mockito.Mockito.verify(repository, org.mockito.Mockito.never())
+                .findByPatientId(eq(patientId), any(Pageable.class));
+    }
+
+    @Test
+    void doctorCannotReadAnotherBranchesPatientVitals() {
+        UUID patientId = UUID.randomUUID();
+        Patient patient = patient(patientId);
+        patient.setBranchId(UUID.randomUUID());
+        when(patientRepository.findById(patientId)).thenReturn(Optional.of(patient));
+        when(authorizationService.hasRole("DOCTOR")).thenReturn(true);
+        when(authorizationService.requireBranchId()).thenReturn(UUID.randomUUID());
+
+        assertThatThrownBy(() -> service.listByPatient(patientId, 0, 20))
+                .isInstanceOf(ResourceNotFoundException.class)
+                .satisfies(exception -> assertThat(((ResourceNotFoundException) exception).getCode())
+                        .isEqualTo("PATIENT_NOT_FOUND"));
+    }
+
+    @Test
+    void doctorCannotRecordVitalAgainstAnotherDoctorsVisit() {
+        UUID patientId = UUID.randomUUID();
+        UUID branchId = UUID.randomUUID();
+        Patient patient = patient(patientId);
+        patient.setBranchId(branchId);
+        when(patientRepository.findById(patientId)).thenReturn(Optional.of(patient));
+        when(authorizationService.hasRole("DOCTOR")).thenReturn(true);
+        when(authorizationService.requireBranchId()).thenReturn(branchId);
+        when(authorizationService.currentUserId()).thenReturn(UUID.randomUUID());
+        when(jdbc.queryForObject(any(String.class), eq(Integer.class), any(Object[].class)))
+                .thenReturn(1, 0);
+
+        assertThatThrownBy(() -> service.record(patientId, new PatientVitalRequest(
+                UUID.randomUUID(), null, null, null, null, null, null, null, null, null, null, null)))
+                .isInstanceOf(ResourceNotFoundException.class)
+                .satisfies(exception -> assertThat(((ResourceNotFoundException) exception).getCode())
+                        .isEqualTo("PATIENT_NOT_FOUND"));
+        org.mockito.Mockito.verifyNoInteractions(repository, auditService);
     }
 
     private static Patient patient(UUID id) {

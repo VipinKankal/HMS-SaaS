@@ -1,4 +1,4 @@
-import { it, expect, describe } from 'vitest';
+import { it, expect, describe, vi } from 'vitest';
 
 import {
   genderLabel,
@@ -110,7 +110,14 @@ describe('patient registration mappings', () => {
     expect(
       calculateAgeFromDob('2000-12-29', justAfterUtcMidnight, 'America/Los_Angeles')
     ).toBe(25);
-    expect(isValidDateOfBirth('2027-01-01', 'Asia/Kolkata')).toBe(false);
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-31T20:00:00.000Z'));
+    try {
+      expect(isValidDateOfBirth('2027-01-01', 'Asia/Kolkata')).toBe(true);
+      expect(isValidDateOfBirth('2027-01-01', 'UTC')).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('treats February 28 as a leap-day birthday in non-leap years', () => {

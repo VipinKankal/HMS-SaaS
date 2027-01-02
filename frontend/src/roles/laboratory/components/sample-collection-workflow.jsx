@@ -1,6 +1,6 @@
 import JsBarcode from 'jsbarcode';
 import { useRef, useMemo, useState, useEffect } from 'react';
-import { X, Eye, Plus, Check, Clock3, Search, Barcode, Printer, Activity, AlertCircle, ChevronDown, ChevronLeft, ChevronRight, CheckCircle2, FlaskConical } from 'lucide-react';
+import { X, Eye, Plus, Check, Clock3, Search, Barcode, Printer, Activity, AlertCircle, ChevronDown, CheckCircle2, FlaskConical } from 'lucide-react';
 
 import { seed, patients, testMaster, sampleTypes, localDateTimeValue, nextAccessionNumber } from '../services/sampleService';
 
@@ -29,8 +29,6 @@ export function SampleCollectionWorkflow({
   const [sampleFilter, setSampleFilter] = useState('All sample types');
   const [priorityFilter, setPriorityFilter] = useState('All priorities');
   const [sortBy, setSortBy] = useState('newest');
-  const [page, setPage] = useState(1);
-  const pageSize = 8;
   const [formOpen, setFormOpen] = useState(false);
   const [details, setDetails] = useState(null);
   const [barcodeRecord, setBarcodeRecord] = useState(null);
@@ -94,16 +92,6 @@ export function SampleCollectionWorkflow({
     const matchesQuery = `${row.accession} ${row.patientId} ${row.patient} ${row.tests} ${row.department}`.toLowerCase().includes(query.trim().toLowerCase());
     return row.status === activeTab && matchesQuery && (sampleFilter === 'All sample types' || row.container === sampleFilter) && (priorityFilter === 'All priorities' || row.priority === priorityFilter);
   }).sort((a, b) => sortBy === 'oldest' ? a.accession.localeCompare(b.accession) : sortBy === 'priority' ? ['STAT', 'Urgent', 'Routine'].indexOf(a.priority) - ['STAT', 'Urgent', 'Routine'].indexOf(b.priority) : b.accession.localeCompare(a.accession)), [rows, activeTab, query, sampleFilter, priorityFilter, sortBy]);
-  const totalPages = Math.max(1, Math.ceil(visibleRows.length / pageSize));
-  const pagedRows = visibleRows.slice((page - 1) * pageSize, page * pageSize);
-  const rangeStart = visibleRows.length ? (page - 1) * pageSize + 1 : 0;
-  const rangeEnd = Math.min(page * pageSize, visibleRows.length);
-  useEffect(() => {
-    setPage(1);
-  }, [activeTab, query, sampleFilter, priorityFilter, sortBy]);
-  useEffect(() => {
-    setPage(current => Math.min(current, totalPages));
-  }, [totalPages]);
   const createSample = event => {
     event.preventDefault();
     const patient = patients.find(item => item.id === selectedPatientId);
@@ -238,8 +226,8 @@ export function SampleCollectionWorkflow({
       </div>
       <section className="sample-panel">
         <div className="sample-tabs" role="tablist" aria-label="Sample status">{['Pending', 'Collected', 'Rejected'].map(tab => <button type="button" role="tab" aria-selected={activeTab === tab} className={`sample-tab ${activeTab === tab ? 'active' : ''}`} key={tab} onClick={() => setActiveTab(tab)}>{tab}<span>{counts[tab]}</span></button>)}</div>
-        <div className="sample-toolbar"><label className="sample-search"><Search size={16} /><input aria-label="Search sample collections" placeholder="Search accession, patient or test" value={query} onChange={event => setQuery(event.target.value)} />{query && <button type="button" aria-label="Clear search" onClick={() => setQuery('')}><X size={14} /></button>}</label><label className="sample-filter"><span className="sr-only">Sample type filter</span><select value={sampleFilter} onChange={event => setSampleFilter(event.target.value)}><option>All sample types</option>{sampleTypes.map(type => <option key={type}>{type}</option>)}</select><ChevronDown size={14} /></label><label className="sample-filter"><span className="sr-only">Priority filter</span><select value={priorityFilter} onChange={event => setPriorityFilter(event.target.value)}><option>All priorities</option><option>Routine</option><option>Urgent</option><option>STAT</option></select><ChevronDown size={14} /></label><label className="sample-filter"><span className="sr-only">Sort samples</span><select value={sortBy} onChange={event => setSortBy(event.target.value)}><option value="newest">Newest first</option><option value="oldest">Oldest first</option><option value="priority">Priority first</option></select><ChevronDown size={14} /></label></div>
-        <div className="sample-table-scroll"><table className="sample-table collection-table"><thead><tr><th>Accession</th><th>Patient</th><th>Age / Sex</th><th>Test name</th><th>Sample</th><th>Collection date &amp; time</th><th>Priority</th><th>Status</th><th>Actions</th></tr></thead><tbody>{pagedRows.map(row => <tr key={row.accession}><td><button type="button" className="sample-accession" onClick={() => setDetails(row)}>{row.accession}</button><small className="sample-department">{row.patientId}</small></td><td><strong className="sample-patient-name">{row.patient}</strong><small className="sample-department">{row.department}</small></td><td>{row.age} / {row.sex}</td><td className="sample-tests-cell">{row.tests}</td><td><span className="master-sample">{row.container}</span></td><td>{row.collectedAt ? new Date(row.collectedAt).toLocaleString('en-US', {
+        <div className="sample-toolbar"><label className="sample-search"><Search size={16} /><input aria-label="Search sample collections" placeholder="Search accession, patient or test" value={query} onChange={event => setQuery(event.target.value)} />{query && <button type="button" aria-label="Clear search" onClick={() => setQuery('')}><X size={14} /></button>}</label><label className="sample-filter"><select aria-label="Sample type filter" value={sampleFilter} onChange={event => setSampleFilter(event.target.value)}><option>All sample types</option>{sampleTypes.map(type => <option key={type}>{type}</option>)}</select><ChevronDown size={14} /></label><label className="sample-filter"><select aria-label="Priority filter" value={priorityFilter} onChange={event => setPriorityFilter(event.target.value)}><option>All priorities</option><option>Routine</option><option>Urgent</option><option>STAT</option></select><ChevronDown size={14} /></label><label className="sample-filter"><select aria-label="Sort samples" value={sortBy} onChange={event => setSortBy(event.target.value)}><option value="newest">Newest first</option><option value="oldest">Oldest first</option><option value="priority">Priority first</option></select><ChevronDown size={14} /></label></div>
+        <div className="sample-table-scroll"><table className="sample-table collection-table"><thead><tr><th>Accession</th><th>Patient</th><th>Age / Sex</th><th>Test name</th><th>Sample</th><th>Collection date &amp; time</th><th>Priority</th><th>Status</th><th>Actions</th></tr></thead><tbody>{visibleRows.map(row => <tr key={row.accession}><td><button type="button" className="sample-accession" onClick={() => setDetails(row)}>{row.accession}</button><small className="sample-department">{row.patientId}</small></td><td><strong className="sample-patient-name">{row.patient}</strong><small className="sample-department">{row.department}</small></td><td>{row.age} / {row.sex}</td><td className="sample-tests-cell">{row.tests}</td><td><span className="master-sample">{row.container}</span></td><td>{row.collectedAt ? new Date(row.collectedAt).toLocaleString('en-US', {
                     month: 'short',
                     day: 'numeric',
                     hour: 'numeric',
@@ -263,14 +251,7 @@ export function SampleCollectionWorkflow({
                       setRows(current => [recollection, ...current]);
                       onNotice(`Recollection ${recollection.accession} created.`);
                     }}><FlaskConical size={14} /></button>}</div></td></tr>)}</tbody></table>{visibleRows.length === 0 && <div className="master-empty">No samples match these filters.</div>}</div>
-        <div className="sample-table-footer">
-          <span className="sample-page-count">Showing {rangeStart}–{rangeEnd} of {visibleRows.length} samples{visibleRows.length > pageSize && <> · Page {page} of {totalPages}</>}</span>
-          {visibleRows.length > pageSize && <nav className="sample-pagination" aria-label="Sample collection pagination">
-            <button type="button" aria-label="Previous page" disabled={page === 1} onClick={() => setPage(current => Math.max(1, current - 1))}><ChevronLeft size={14} /></button>
-            {Array.from({ length: totalPages }, (_, index) => index + 1).map(pageNumber => <button type="button" key={pageNumber} aria-label={`Page ${pageNumber}`} aria-current={page === pageNumber ? 'page' : undefined} onClick={() => setPage(pageNumber)}>{pageNumber}</button>)}
-            <button type="button" aria-label="Next page" disabled={page === totalPages} onClick={() => setPage(current => Math.min(totalPages, current + 1))}><ChevronRight size={14} /></button>
-          </nav>}
-        </div>
+        <div className="sample-table-footer"><span className="sample-page-count">Showing {visibleRows.length} of {counts[activeTab]} samples</span></div>
       </section>
     </section>}
     {formOpen && <div className="sample-modal-backdrop" onMouseDown={event => {

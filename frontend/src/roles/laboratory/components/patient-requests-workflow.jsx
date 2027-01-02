@@ -1,5 +1,5 @@
-import { useMemo, useState, useEffect } from 'react';
-import { X, Clock3, Search, ChevronDown, ChevronLeft, ChevronRight, CheckCircle2, FlaskConical, ClipboardList } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { X, Clock3, Search, ChevronDown, CheckCircle2, FlaskConical, ClipboardList } from 'lucide-react';
 
 export function PatientRequestsWorkflow({
   requests,
@@ -10,8 +10,6 @@ export function PatientRequestsWorkflow({
   const [query, setQuery] = useState('');
   const [priorityFilter, setPriorityFilter] = useState('All priorities');
   const [statusFilter, setStatusFilter] = useState('All statuses');
-  const [page, setPage] = useState(1);
-  const pageSize = 8;
   const counts = useMemo(() => {
     const accessioned = requests.filter(request => accessions[request.id]).length;
     return {
@@ -33,16 +31,6 @@ export function PatientRequestsWorkflow({
       return [request.id, request.patient, request.patientId, request.test, request.department].some(value => value.toLowerCase().includes(term));
     });
   }, [requests, accessions, query, priorityFilter, statusFilter]);
-  const totalPages = Math.max(1, Math.ceil(visible.length / pageSize));
-  const paged = visible.slice((page - 1) * pageSize, page * pageSize);
-  const rangeStart = visible.length ? (page - 1) * pageSize + 1 : 0;
-  const rangeEnd = Math.min(page * pageSize, visible.length);
-  useEffect(() => {
-    setPage(1);
-  }, [query, priorityFilter, statusFilter]);
-  useEffect(() => {
-    setPage(current => Math.min(current, totalPages));
-  }, [totalPages]);
   return <section className="sample-workspace request-workspace" aria-label="Patient requests">
     <div className="sample-page-heading">
       <div>
@@ -64,15 +52,15 @@ export function PatientRequestsWorkflow({
     <section className="sample-panel">
       <div className="sample-toolbar">
         <label className="sample-search"><Search size={16} /><input aria-label="Search patient requests" placeholder="Search request, patient or test" value={query} onChange={event => setQuery(event.target.value)} />{query && <button type="button" aria-label="Clear search" onClick={() => setQuery('')}><X size={14} /></button>}</label>
-        <label className="sample-filter"><span className="sr-only">Priority filter</span><select value={priorityFilter} onChange={event => setPriorityFilter(event.target.value)}><option>All priorities</option><option>STAT</option><option>Urgent</option><option>Routine</option></select><ChevronDown size={14} /></label>
-        <label className="sample-filter"><span className="sr-only">Status filter</span><select value={statusFilter} onChange={event => setStatusFilter(event.target.value)}><option>All statuses</option><option>Awaiting collection</option><option>Sample created</option></select><ChevronDown size={14} /></label>
+        <label className="sample-filter"><select aria-label="Priority filter" value={priorityFilter} onChange={event => setPriorityFilter(event.target.value)}><option>All priorities</option><option>STAT</option><option>Urgent</option><option>Routine</option></select><ChevronDown size={14} /></label>
+        <label className="sample-filter"><select aria-label="Status filter" value={statusFilter} onChange={event => setStatusFilter(event.target.value)}><option>All statuses</option><option>Awaiting collection</option><option>Sample created</option></select><ChevronDown size={14} /></label>
       </div>
       <div className="sample-table-scroll">
         <table className="sample-table request-table">
           <thead><tr><th>Request</th><th>Patient</th><th>Test</th><th>Priority</th><th>Requested</th><th>Status</th><th>Action</th></tr></thead>
           <tbody>
-            {paged.length === 0 && <tr><td colSpan={7} className="request-empty">No patient requests match the current filters.</td></tr>}
-            {paged.map(request => {
+            {visible.length === 0 && <tr><td colSpan={7} className="request-empty">No patient requests match the current filters.</td></tr>}
+            {visible.map(request => {
               const accession = accessions[request.id];
               return <tr key={request.id}>
                 <td><strong className="sample-queue-accession">{request.id}</strong><small className="sample-department">{request.patientId}</small></td>
@@ -87,14 +75,7 @@ export function PatientRequestsWorkflow({
           </tbody>
         </table>
       </div>
-      <div className="sample-table-footer">
-        <span className="sample-page-count">Showing {rangeStart}–{rangeEnd} of {visible.length} patient requests{visible.length > pageSize && <> · Page {page} of {totalPages}</>}</span>
-        {visible.length > pageSize && <nav className="sample-pagination" aria-label="Patient requests pagination">
-          <button type="button" aria-label="Previous page" disabled={page === 1} onClick={() => setPage(current => Math.max(1, current - 1))}><ChevronLeft size={14} /></button>
-          {Array.from({ length: totalPages }, (_, index) => index + 1).map(pageNumber => <button type="button" key={pageNumber} aria-label={`Page ${pageNumber}`} aria-current={page === pageNumber ? 'page' : undefined} onClick={() => setPage(pageNumber)}>{pageNumber}</button>)}
-          <button type="button" aria-label="Next page" disabled={page === totalPages} onClick={() => setPage(current => Math.min(totalPages, current + 1))}><ChevronRight size={14} /></button>
-        </nav>}
-      </div>
+      <div className="sample-table-footer"><span className="sample-page-count">Showing {visible.length} of {requests.length} patient requests</span></div>
     </section>
   </section>;
 }

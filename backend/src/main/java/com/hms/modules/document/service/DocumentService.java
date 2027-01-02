@@ -58,6 +58,7 @@ public class DocumentService {
     private static final String PATIENT_VIEW = "PATIENT_VIEW";
     private static final String PATIENT_CREATE = "PATIENT_CREATE";
     private static final String PATIENT_ID_PROOF = "PATIENT_ID_PROOF";
+    private static final String LAB_REPORT = "LAB_REPORT";
 
     private static final String AUDIT_MODULE = "DOCUMENT";
     private static final String ENTITY_TYPE = "Document";
@@ -110,47 +111,73 @@ public class DocumentService {
             throw new BusinessValidationException(CONTENT_INVALID_CODE,
                     "Patient ID proof documents must use the patient document endpoint");
         }
-        if (request.patientId() != null) {
-            patientRepository.findById(request.patientId())
-                    .filter(patient -> organizationId.equals(patient.getOrganizationId()))
-                    .orElseThrow(() -> new ResourceNotFoundException("PATIENT_NOT_FOUND", "Patient not found"));
-        }
         byte[] content = decode(request.contentBase64());
         if (request.documentTypeId() != null) {
             requireDocumentType(request.documentTypeId(), organizationId);
         }
-        String storageKey = keyFactory.newKey(organizationId, request.fileName());
+        return saveDocument(request.patientId(), request.documentTypeId(), request.entityType(),
+                request.entityId(), request.title(), request.fileName(), request.mimeType(),
+                request.visibility(), content, organizationId,
+                authorizationService.currentUser().branch().orElse(null));
+    }
+
+    @Transactional
+    public UUID createLabReportDocument(UUID patientId, UUID reportId, String reportNumber, byte[] pdf) {
+        authorizationService.requirePermission("LAB_RESULT_FINALIZE");
+        UUID organizationId = authorizationService.requireOrganizationId();
+        UUID branchId = authorizationService.requireBranchId();
+        patientRepository.findByIdAndOrganizationIdAndBranchId(patientId, organizationId, branchId)
+                .orElseThrow(() -> new ResourceNotFoundException(PATIENT_NOT_FOUND_CODE, "Patient not found"));
+        if (pdf == null || pdf.length < 5
+                || pdf[0] != '%' || pdf[1] != 'P' || pdf[2] != 'D' || pdf[3] != 'F' || pdf[4] != '-') {
+            throw new BusinessValidationException(CONTENT_INVALID_CODE, "Generated lab report is not a PDF");
+        }
+        DocumentResponse response = saveDocument(patientId, null, LAB_REPORT, reportId,
+                "Laboratory report " + reportNumber, reportNumber + ".pdf", "application/pdf",
+                DEFAULT_VISIBILITY, pdf, organizationId, branchId);
+        return response.id();
+    }
+
+    private DocumentResponse saveDocument(UUID patientId, UUID documentTypeId, String entityType,
+                                          UUID entityId, String title, String fileName, String mimeType,
+                                          String visibility, byte[] content, UUID organizationId, UUID branchId) {
+        if (patientId != null) {
+            patientRepository.findById(patientId)
+                    .filter(patient -> organizationId.equals(patient.getOrganizationId()))
+                    .orElseThrow(() -> new ResourceNotFoundException(PATIENT_NOT_FOUND_CODE, "Patient not found"));
+        }
+        String storageKey = keyFactory.newKey(organizationId, fileName);
         storage.store(storageKey, content);
 
         Instant now = Instant.now();
         Document document = new Document();
         document.setOrganizationId(organizationId);
-        document.setBranchId(authorizationService.currentUser().branch().orElse(null));
-        document.setPatientId(request.patientId());
-        document.setDocumentTypeId(request.documentTypeId());
-        document.setEntityType(request.entityType());
-        document.setEntityId(request.entityId());
-        document.setTitle(request.title());
-        document.setFileName(request.fileName());
-        document.setMimeType(request.mimeType());
+        document.setBranchId(branchId);
+        document.setPatientId(patientId);
+        document.setDocumentTypeId(documentTypeId);
+        document.setEntityType(entityType);
+        document.setEntityId(entityId);
+        document.setTitle(title);
+        document.setFileName(fileName);
+        document.setMimeType(mimeType);
         document.setFileSize((long) content.length);
         document.setStorageProvider(storage.providerName());
         document.setStorageKey(storageKey);
         document.setStatus(STATUS_ACTIVE);
-        document.setVisibility(normalizeVisibility(request.visibility()));
+        document.setVisibility(normalizeVisibility(visibility));
         document.setCreatedBy(authorizationService.currentUserId());
         document.setCreatedAt(now);
         document.setUpdatedAt(now);
         Document saved = documentRepository.save(document);
 
-        DocumentVersion version = newVersion(saved.getId(), 1, request.fileName(), request.mimeType(),
+        DocumentVersion version = newVersion(saved.getId(), 1, fileName, mimeType,
                 (long) content.length, storageKey, checksum(content), now);
         DocumentVersion savedVersion = versionRepository.save(version);
 
         auditService.record(AuditService.AuditEntry.of(
                         AUDIT_MODULE, "DOCUMENT_CREATED", ENTITY_TYPE, saved.getId())
                 .withPatient(saved.getPatientId())
-                .withSnapshot(null, java.util.Map.of("fileName", request.fileName(),
+                .withSnapshot(null, java.util.Map.of("fileName", fileName,
                         "version", savedVersion.getVersionNumber())));
 
         return DocumentMapper.toResponse(saved, savedVersion);
@@ -384,8 +411,12 @@ public class DocumentService {
      */
     @Transactional
     public DocumentDownloadResponse issueDownload(UUID documentId) {
-        authorizationService.requirePermission(PERMISSION_DOWNLOAD);
         Document document = requireDocument(documentId, authorizationService.requireOrganizationId());
+        if (isLabReport(document)) {
+            authorizationService.requireAnyPermission("LAB_RESULT_VIEW", "LAB_REPORT_PRINT");
+        } else {
+            authorizationService.requirePermission(PERMISSION_DOWNLOAD);
+        }
         requireNotPatientIdProof(document);
         requireActive(document);
         DocumentVersion current = currentVersion(documentId);
@@ -424,8 +455,12 @@ public class DocumentService {
         }
         // If JWT context exists, enforce permission and org/branch match
         if (authorizationService.hasAuthentication()) {
-            authorizationService.requirePermission(PERMISSION_DOWNLOAD);
-            requireDocument(documentId, authorizationService.requireOrganizationId());
+            Document scopedDocument = requireDocument(documentId, authorizationService.requireOrganizationId());
+            if (isLabReport(scopedDocument)) {
+                authorizationService.requireAnyPermission("LAB_RESULT_VIEW", "LAB_REPORT_PRINT");
+            } else {
+                authorizationService.requirePermission(PERMISSION_DOWNLOAD);
+            }
         }
         DocumentVersion current = currentVersion(documentId);
         if (current == null) {
@@ -484,6 +519,10 @@ public class DocumentService {
 
     private static boolean isPatientIdProof(Document document) {
         return isPatientIdProofType(document.getEntityType());
+    }
+
+    private static boolean isLabReport(Document document) {
+        return LAB_REPORT.equalsIgnoreCase(Objects.toString(document.getEntityType(), ""));
     }
 
     private static boolean isPatientIdProofType(String entityType) {

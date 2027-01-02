@@ -42,8 +42,8 @@ afterEach(() => {
 });
 
 describe('HospitalSessionRecoveryEnrollmentPage', () => {
-  it.each(roles)('renders for %s sessions', (_userRole, sessionRole) => {
-    render(<HospitalSessionRecoveryEnrollmentPage role={sessionRole} />);
+  it.each(roles)('renders for %s sessions', (role, sessionRole) => {
+    render(<HospitalSessionRecoveryEnrollmentPage role={role} />);
 
     expect(screen.getByRole('heading', { name: 'Browser session recovery' })).toBeTruthy();
     expect(getSessionManager).toHaveBeenCalledWith(sessionRole);

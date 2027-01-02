@@ -13,6 +13,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.verify;
 
@@ -29,6 +30,8 @@ import com.hms.modules.laboratory.repository.LabOrderRepository;
 import com.hms.modules.laboratory.repository.LabReportRepository;
 import com.hms.modules.laboratory.service.LabOrderService;
 import com.hms.modules.laboratory.service.LabReportService;
+import com.hms.modules.laboratory.service.LabReportPdfService;
+import com.hms.modules.document.service.DocumentService;
 import com.hms.modules.opd.service.NumberingService;
 @ExtendWith(MockitoExtension.class)
 class LabReportServiceTest {
@@ -53,6 +56,12 @@ class LabReportServiceTest {
 
     @Mock
     private AuditService auditService;
+
+    @Mock
+    private LabReportPdfService pdfService;
+
+    @Mock
+    private DocumentService documentService;
 
     @InjectMocks
     private LabReportService service;
@@ -107,9 +116,14 @@ class LabReportServiceTest {
         when(repository.findFirstByLabOrderIdOrderByCreatedAtDesc(order.getId())).thenReturn(Optional.empty());
         when(numberingService.next("LAB_REPORT", organizationId, branchId, "RPT-"))
                 .thenReturn("RPT-000001");
+        when(pdfService.generate(any(), any(), any())).thenReturn("%PDF-1.7".getBytes());
+        UUID documentId = UUID.randomUUID();
+        when(documentService.createLabReportDocument(any(), any(), any(), any())).thenReturn(documentId);
         when(repository.save(any(LabReport.class))).thenAnswer(invocation -> {
             LabReport entity = invocation.getArgument(0);
-            entity.setId(UUID.randomUUID());
+            if (entity.getId() == null) {
+                entity.setId(UUID.randomUUID());
+            }
             return entity;
         });
 
@@ -119,6 +133,9 @@ class LabReportServiceTest {
         assertThat(response.status()).isEqualTo("FINALIZED");
         assertThat(response.generatedAt()).isNotNull();
         assertThat(response.finalizedAt()).isNotNull();
+        assertThat(response.documentId()).isEqualTo(documentId);
+        verify(documentService).createLabReportDocument(
+                eq(order.getPatientId()), eq(response.id()), eq("RPT-000001"), any(byte[].class));
         verify(orderService).markReported(order.getId());
     }
 

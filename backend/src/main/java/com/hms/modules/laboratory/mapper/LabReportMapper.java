@@ -7,6 +7,10 @@ public final class LabReportMapper {
     private LabReportMapper() { }
 
     public static LabReportResponse toResponse(LabReport entity) {
+        return toResponse(entity, null);
+    }
+
+    public static LabReportResponse toResponse(LabReport entity, String orderedByDoctorName) {
         return new LabReportResponse(
                 entity.getId(),
                 entity.getLabOrderId(),
@@ -16,6 +20,7 @@ public final class LabReportMapper {
                 entity.getFinalizedAt(),
                 entity.getDocumentId(),
                 entity.getCreatedAt(),
-                entity.getUpdatedAt());
+                entity.getUpdatedAt(),
+                orderedByDoctorName);
     }
 }

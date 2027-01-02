@@ -2528,6 +2528,28 @@
   font-size: 15px;
 }
 
+.patient-history-lab-workflows {
+  display: grid;
+  gap: 8px;
+}
+
+.patient-history-lab-workflows article {
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid var(--portal-line);
+  border-radius: 10px;
+}
+
+.patient-history-lab-workflows article > strong,
+.patient-history-lab-workflows article > small {
+  display: block;
+}
+
+.patient-history-lab-workflows article > small {
+  margin-top: 3px;
+  color: var(--portal-soft);
+}
+
 .patient-history-journey-summary p {
   margin: 6px 0;
   color: var(--portal-ink);

@@ -97,6 +97,7 @@ public class TenantRoleProvisioner {
             Map.entry("RECEPTIONIST",
                     new RoleDefinition("Receptionist", "Front-desk registration, scheduling, and patient services",
                             Set.of("PATIENT_VIEW", "PATIENT_CREATE", "PATIENT_UPDATE", "DEPARTMENT_VIEW",
+                                    "LAB_ORDER_VIEW", "LAB_REPORT_PRINT",
                                     "PATIENT_BILL_VIEW", "PATIENT_BILL_CREATE",
                                     "PATIENT_PAYMENT_VIEW", "PATIENT_PAYMENT_CREATE",
                                     "OPD_VIEW",
@@ -109,7 +110,9 @@ public class TenantRoleProvisioner {
                                     "RECEP_ADMISSION_VIEW", "RECEP_BED_VIEW",
                                     "IPD_ADMISSION_CREATE", "IPD_BED_ASSIGN", "IPD_BED_TRANSFER", "IPD_DISCHARGE"))),
             Map.entry("LABORATORY_STAFF", new RoleDefinition("Laboratory Staff", "Laboratory operations",
-                    Set.of("PATIENT_VIEW", "LAB_ORDER_VIEW", "LAB_ORDER_CREATE", "LAB_RESULT_VIEW"))),
+                    Set.of("PATIENT_VIEW", "LAB_ORDER_VIEW", "LAB_ORDER_CREATE", "LAB_RESULT_VIEW",
+                            "LAB_RESULT_ENTER", "LAB_RESULT_VERIFY", "LAB_RESULT_FINALIZE",
+                            "LAB_RESULT_AMEND"))),
             Map.entry("RADIOLOGY_STAFF", new RoleDefinition("Radiology Staff", "Radiology operations",
                     Set.of("PATIENT_VIEW", "RADIOLOGY_ORDER_VIEW", "RADIOLOGY_REPORT_VIEW", "PACS_VIEW",
                             "PACS_STUDY_CREATE", "RADIOLOGY_REPORT_FINALIZE"))));
@@ -158,6 +161,8 @@ public class TenantRoleProvisioner {
             Role role = existing.get();
             reconcileReceptionistBillingPermissions(role);
             reconcileReceptionistAppointmentOverride(role);
+            reconcileReceptionistLabOrderViewPermission(role);
+            reconcileLaboratoryWorkflowPermissions(role);
             reconcileRadiologyOperationsPermissions(role);
             reconcileOwnerOrganizationPermissions(role);
             reconcileDoctorPermissions(role);
@@ -168,6 +173,8 @@ public class TenantRoleProvisioner {
             Role role = global.get();
             reconcileReceptionistBillingPermissions(role);
             reconcileReceptionistAppointmentOverride(role);
+            reconcileReceptionistLabOrderViewPermission(role);
+            reconcileLaboratoryWorkflowPermissions(role);
             reconcileRadiologyOperationsPermissions(role);
             reconcileOwnerOrganizationPermissions(role);
             reconcileDoctorPermissions(role);
@@ -197,6 +204,8 @@ public class TenantRoleProvisioner {
                 Role role = existingRole.get();
                 reconcileReceptionistBillingPermissions(role);
                 reconcileReceptionistAppointmentOverride(role);
+                reconcileReceptionistLabOrderViewPermission(role);
+                reconcileLaboratoryWorkflowPermissions(role);
                 reconcileRadiologyOperationsPermissions(role);
                 reconcileOwnerOrganizationPermissions(role);
                 reconcileDoctorPermissions(role);
@@ -212,6 +221,7 @@ public class TenantRoleProvisioner {
         if (!"DOCTOR".equals(role.getCode()) || !STATUS_ACTIVE.equals(role.getStatus())) {
             return;
         }
+
         Set<UUID> existingPermissionIds = new LinkedHashSet<>();
         for (RolePermission rolePermission : rolePermissionRepository.findByRoleId(role.getId())) {
             existingPermissionIds.add(rolePermission.getPermissionId());
@@ -234,6 +244,58 @@ public class TenantRoleProvisioner {
         }
         if (!links.isEmpty()) {
             rolePermissionRepository.saveAll(links);
+        }
+    }
+
+    private void reconcileReceptionistLabOrderViewPermission(Role role) {
+        if ("RECEPTIONIST".equals(role.getCode()) && STATUS_ACTIVE.equals(role.getStatus())) {
+            reconcilePermissions(role, Set.of("LAB_ORDER_VIEW", "LAB_REPORT_PRINT"));
+            removePermissions(role, Set.of("LAB_RESULT_VIEW"));
+        }
+    }
+
+    private void reconcileLaboratoryWorkflowPermissions(Role role) {
+        if ("LABORATORY_STAFF".equals(role.getCode()) && STATUS_ACTIVE.equals(role.getStatus())) {
+            reconcilePermissions(role, Set.of(
+                    "PATIENT_VIEW", "LAB_ORDER_VIEW", "LAB_ORDER_CREATE", "LAB_RESULT_VIEW",
+                    "LAB_RESULT_ENTER", "LAB_RESULT_VERIFY", "LAB_RESULT_FINALIZE", "LAB_RESULT_AMEND"));
+        }
+    }
+
+    private void reconcilePermissions(Role role, Set<String> permissionCodes) {
+        Set<UUID> existingPermissionIds = rolePermissionRepository.findByRoleId(role.getId()).stream()
+            .filter(java.util.Objects::nonNull)
+                .map(link -> link.getPermissionId())
+                .collect(java.util.stream.Collectors.toSet());
+        List<RolePermission> links = permissionRepository.findByCodeIn(permissionCodes).stream()
+                .filter(permission -> STATUS_ACTIVE.equals(permission.getStatus()))
+                .filter(permission -> !existingPermissionIds.contains(permission.getId()))
+                .map(permission -> {
+                    RolePermission link = new RolePermission();
+                    link.setRoleId(role.getId());
+                    link.setPermissionId(permission.getId());
+                    link.setCreatedAt(Instant.now());
+                    return link;
+                })
+                .toList();
+        if (!links.isEmpty()) {
+            rolePermissionRepository.saveAll(links);
+        }
+    }
+
+    private void removePermissions(Role role, Set<String> permissionCodes) {
+        Set<UUID> permissionIds = permissionRepository.findByCodeIn(permissionCodes).stream()
+                .filter(permission -> permission != null)
+                .map(permission -> permission.getId())
+                .collect(java.util.stream.Collectors.toSet());
+        if (permissionIds.isEmpty()) {
+            return;
+        }
+        List<RolePermission> links = rolePermissionRepository.findByRoleId(role.getId()).stream()
+                .filter(link -> permissionIds.contains(link.getPermissionId()))
+                .toList();
+        if (!links.isEmpty()) {
+            rolePermissionRepository.deleteAll(links);
         }
     }
 

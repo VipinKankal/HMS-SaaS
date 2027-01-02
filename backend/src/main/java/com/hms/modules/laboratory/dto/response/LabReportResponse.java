@@ -12,5 +12,14 @@ public record LabReportResponse(
         Instant finalizedAt,
         UUID documentId,
         Instant createdAt,
-        Instant updatedAt
-) { }
+        Instant updatedAt,
+        String orderedByDoctorName
+) {
+    public LabReportResponse(
+            UUID id, UUID labOrderId, String reportNumber, String status,
+            Instant generatedAt, Instant finalizedAt, UUID documentId,
+            Instant createdAt, Instant updatedAt) {
+        this(id, labOrderId, reportNumber, status, generatedAt, finalizedAt,
+                documentId, createdAt, updatedAt, null);
+    }
+}

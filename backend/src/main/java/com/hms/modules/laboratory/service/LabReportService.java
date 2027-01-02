@@ -10,6 +10,7 @@ import java.util.UUID;
 import com.hms.modules.audit.service.AuditService;
 import com.hms.common.exception.ConflictException;
 import com.hms.common.exception.ResourceNotFoundException;
+import com.hms.modules.document.service.DocumentService;
 import com.hms.security.AuthorizationService;
 import com.hms.modules.laboratory.dto.response.LabReportResponse;
 import com.hms.modules.laboratory.entity.LabOrder;
@@ -20,6 +21,7 @@ import com.hms.modules.laboratory.repository.LabOrderItemRepository;
 import com.hms.modules.laboratory.repository.LabOrderRepository;
 import com.hms.modules.laboratory.repository.LabReportRepository;
 import com.hms.modules.opd.service.NumberingService;
+import com.hms.modules.document.dto.response.DocumentDownloadResponse;
 @Service
 public class LabReportService {
 
@@ -40,6 +42,8 @@ public class LabReportService {
     private final NumberingService numberingService;
     private final AuthorizationService authorizationService;
     private final AuditService auditService;
+    private final LabReportPdfService pdfService;
+    private final DocumentService documentService;
 
     public LabReportService(LabReportRepository repository,
                             LabOrderRepository orderRepository,
@@ -47,13 +51,17 @@ public class LabReportService {
                             LabOrderService orderService,
                             NumberingService numberingService,
                             AuthorizationService authorizationService,
-                            AuditService auditService) {
+                            AuditService auditService,
+                            LabReportPdfService pdfService,
+                            DocumentService documentService) {
         this.repository = repository;
         this.itemRepository = itemRepository;
         this.orderService = orderService;
         this.numberingService = numberingService;
         this.authorizationService = authorizationService;
         this.auditService = auditService;
+        this.pdfService = pdfService;
+        this.documentService = documentService;
     }
 
     @Transactional(readOnly = true)
@@ -63,7 +71,24 @@ public class LabReportService {
         return LabReportMapper.toResponse(repository
                 .findFirstByLabOrderIdOrderByCreatedAtDesc(labOrderId)
                 .orElseThrow(() -> new ResourceNotFoundException(REPORT_NOT_FOUND_CODE,
-                        "No lab report has been generated for this order")));
+                        "No lab report has been generated for this order")), order.getOrderedByDoctorName());
+    }
+
+    @Transactional(readOnly = true)
+    public DocumentDownloadResponse issuePrintDownload(UUID labOrderId) {
+        authorizationService.requirePermission("LAB_REPORT_PRINT");
+        LabOrder order = orderService.requireOrder(labOrderId);
+        authorizationService.requireOrganizationMatch(order.getOrganizationId());
+        LabReport report = repository.findFirstByLabOrderIdOrderByCreatedAtDesc(labOrderId)
+                .filter(value -> FINALIZED_STATUS.equals(value.getStatus())
+                        || AMENDED_STATUS.equals(value.getStatus()))
+                .orElseThrow(() -> new ResourceNotFoundException(REPORT_NOT_FOUND_CODE,
+                        "A finalized report is not available for this order"));
+        if (report.getDocumentId() == null) {
+            throw new ResourceNotFoundException(REPORT_NOT_FOUND_CODE,
+                    "The finalized report document is not available");
+        }
+        return documentService.issueDownload(report.getDocumentId());
     }
 
     @Transactional
@@ -94,10 +119,14 @@ public class LabReportService {
                 .orElseGet(LabReport::new);
         entity.setLabOrderId(labOrderId);
         if (entity.getId() == null) {
+            entity.setId(UUID.randomUUID());
             entity.setReportNumber(numberingService.next(SEQUENCE_TYPE,
                     order.getOrganizationId(), order.getBranchId(), NUMBER_PREFIX));
             entity.setCreatedAt(now);
         }
+        byte[] pdf = pdfService.generate(order, entity.getReportNumber(), items);
+        entity.setDocumentId(documentService.createLabReportDocument(
+                order.getPatientId(), entity.getId(), entity.getReportNumber(), pdf));
         entity.setStatus(FINALIZED_STATUS);
         entity.setGeneratedAt(now);
         entity.setFinalizedAt(now);
@@ -107,7 +136,7 @@ public class LabReportService {
                 AUDIT_MODULE, "LAB_REPORT_FINALIZED", AUDIT_ENTITY_TYPE, saved.getId())
                 .withPatient(order.getPatientId()));
         orderService.markReported(order.getId());
-        return LabReportMapper.toResponse(saved);
+        return LabReportMapper.toResponse(saved, order.getOrderedByDoctorName());
     }
 
     @Transactional
@@ -129,7 +158,7 @@ public class LabReportService {
                     .withPatient(order.getPatientId()));
         }
         orderService.markReported(order.getId());
-        return LabReportMapper.toResponse(entity);
+        return LabReportMapper.toResponse(entity, order.getOrderedByDoctorName());
     }
 
     @Transactional
@@ -150,7 +179,7 @@ public class LabReportService {
         auditService.record(AuditService.AuditEntry.of(
                 AUDIT_MODULE, "LAB_REPORT_AMENDED", AUDIT_ENTITY_TYPE, saved.getId())
                 .withPatient(order.getPatientId()));
-        return LabReportMapper.toResponse(saved);
+        return LabReportMapper.toResponse(saved, order.getOrderedByDoctorName());
     }
 
     private LabReport requireReport(UUID reportId) {

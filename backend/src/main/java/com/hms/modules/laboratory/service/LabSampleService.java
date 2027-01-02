@@ -90,6 +90,7 @@ public class LabSampleService {
         entity.setCollectedBy(authorizationService.currentUserId());
         entity.setUpdatedAt(Instant.now());
         LabSample saved = repository.save(entity);
+        orderService.advanceWorkflowStage(order, "SAMPLE_COLLECTED");
         auditService.record(AuditService.AuditEntry.of(
                 AUDIT_MODULE, "LAB_SAMPLE_COLLECTED", AUDIT_ENTITY_TYPE, saved.getId())
                 .withPatient(order.getPatientId()));
@@ -116,6 +117,7 @@ public class LabSampleService {
         entity.setCreatedAt(now);
         entity.setUpdatedAt(now);
         LabSample saved = repository.save(entity);
+        orderService.advanceWorkflowStage(order, "SAMPLE_COLLECTED");
         auditService.record(AuditService.AuditEntry.of(
                 AUDIT_MODULE, "LAB_SAMPLE_COLLECTED", AUDIT_ENTITY_TYPE, saved.getId())
                 .withPatient(order.getPatientId()));

@@ -20,8 +20,22 @@ public final class LabOrderMapper {
 
     public static LabOrderResponse toResponse(
             LabOrder entity, List<LabOrderItem> items, String billingStatus, java.util.UUID patientBillId) {
+        return toResponse(entity, items, billingStatus, patientBillId, true);
+    }
+
+    public static LabOrderResponse toResponse(
+            LabOrder entity, List<LabOrderItem> items, String billingStatus, java.util.UUID patientBillId,
+            boolean includePricing) {
+        return toResponse(entity, items, billingStatus, patientBillId, includePricing, true,
+                null, null, null);
+    }
+
+    public static LabOrderResponse toResponse(
+            LabOrder entity, List<LabOrderItem> items, String billingStatus, java.util.UUID patientBillId,
+            boolean includePricing, boolean includeBilling, String workflowStatus, String tokenNumber,
+            String orderedByDoctorName) {
         List<LabOrderItemResponse> itemResponses = items.stream()
-                .map(LabOrderItemMapper::toResponse)
+                .map(item -> LabOrderItemMapper.toResponse(item, includePricing))
                 .toList();
         return new LabOrderResponse(
                 entity.getId(),
@@ -39,8 +53,11 @@ public final class LabOrderMapper {
                 itemResponses,
                 entity.getCreatedAt(),
                 entity.getUpdatedAt(),
-                billingStatus,
-                patientBillId,
-                entity.getDisplayedBookingAt());
+                includeBilling ? billingStatus : null,
+                includeBilling ? patientBillId : null,
+                entity.getDisplayedBookingAt(),
+                workflowStatus,
+                tokenNumber,
+                orderedByDoctorName);
     }
 }

@@ -1,7 +1,7 @@
 import '@testing-library/jest-dom/vitest';
 
 import { it, vi, expect, describe, afterEach, beforeEach } from 'vitest';
-import { render, screen, cleanup, fireEvent } from '@testing-library/react';
+import { render, screen, cleanup, waitFor, fireEvent } from '@testing-library/react';
 
 import DepartmentBillingPage from './DepartmentBillingPage';
 
@@ -115,5 +115,109 @@ describe('DepartmentBillingPage pagination', () => {
       .toBeInTheDocument();
     expect(mocks.apiFetch.mock.calls.some(([path]) => path.startsWith(detailPath))).toBe(false);
     expect(screen.queryByRole('button', { name: /View report or image/ })).not.toBeInTheDocument();
+  });
+
+  it('shows the Lab token and timeline, and prints only finalized reports with print permission', async () => {
+    const orderId = 'lab-order-1';
+    const billId = 'lab-bill-1';
+    mocks.hasSessionPermission.mockImplementation((_, permission) => permission === 'LAB_REPORT_PRINT');
+    mocks.fetchBillingRecords.mockResolvedValue([{
+      id: billId,
+      billNumber: 'BL-001',
+      patientId: 'patient-1',
+      department: 'LABORATORY',
+      status: 'ISSUED',
+      grandTotal: 250,
+      paidAmount: 0,
+      outstandingAmount: 250,
+      issuedAt: '2026-12-10T12:00:00Z',
+    }]);
+    mocks.apiFetch.mockImplementation(async (path) => ({
+      ok: true,
+      json: async () => path.endsWith('/print')
+        ? { success: true, data: { downloadUrl: 'https://hospital.local/report.pdf' } }
+        : {
+            success: true,
+            data: {
+              content: [{
+                id: orderId,
+                patientBillId: billId,
+                orderNumber: 'LAB-001',
+                tokenNumber: 'TOKEN-001',
+                status: 'REPORTED',
+                workflowStatus: 'FINALIZED',
+              }],
+            },
+          },
+    }));
+    const open = vi.spyOn(window, 'open').mockImplementation(() => null);
+
+    render(<DepartmentBillingPage type="LABORATORY" />);
+
+    expect(await screen.findByText('TOKEN-001')).toBeInTheDocument();
+    expect(screen.getByText('DUE')).toBeInTheDocument();
+    expect(screen.getByText('FINALIZED')).toBeInTheDocument();
+    expect(mocks.apiFetch.mock.calls.some(([path]) => path === `/api/v1/lab-reports/order/${orderId}`))
+      .toBe(false);
+
+    fireEvent.click(screen.getByRole('button', { name: /Print finalized lab report/ }));
+    await waitFor(() => expect(mocks.apiFetch).toHaveBeenCalledWith(
+      `/api/v1/lab-reports/order/${orderId}/print`
+    ));
+    expect(open).toHaveBeenCalledWith(
+      'https://hospital.local/report.pdf',
+      '_blank',
+      'noopener,noreferrer'
+    );
+    open.mockRestore();
+  });
+
+  it('keeps the lab bookings table inside a bounded horizontal scroller on mobile', async () => {
+    mocks.fetchBillingRecords.mockResolvedValue([{
+      id: 'lab-bill-1',
+      patientId: 'patient-1',
+      department: 'LABORATORY',
+      grandTotal: 250,
+    }]);
+
+    render(<DepartmentBillingPage type="LABORATORY" />);
+
+    const table = await screen.findByRole('table');
+    const wrapper = table.closest('.billing-table-wrap');
+
+    expect(wrapper).toHaveClass('billing-table-wrap');
+    expect(screen.getByRole('columnheader', { name: 'TOKEN' })).toBeInTheDocument();
+  });
+
+  it('explains that a Lab report cannot be printed before finalization', async () => {
+    mocks.hasSessionPermission.mockImplementation((_, permission) => permission === 'LAB_REPORT_PRINT');
+    mocks.fetchBillingRecords.mockResolvedValue([{
+      id: 'lab-bill-1',
+      patientId: 'patient-1',
+      department: 'LABORATORY',
+      grandTotal: 250,
+    }]);
+    mocks.apiFetch.mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        success: true,
+        data: {
+          content: [{
+            id: 'lab-order-1',
+            patientBillId: 'lab-bill-1',
+            tokenNumber: 'TOKEN-001',
+            workflowStatus: 'VERIFIED',
+          }],
+        },
+      }),
+    });
+
+    render(<DepartmentBillingPage type="LABORATORY" />);
+    fireEvent.click(await screen.findByRole('button', { name: /Print finalized lab report/ }));
+
+    expect(await screen.findByText(
+      'The lab report is pending finalization and cannot be printed yet.'
+    )).toBeInTheDocument();
+    expect(mocks.apiFetch.mock.calls.some(([path]) => path.endsWith('/print'))).toBe(false);
   });
 });

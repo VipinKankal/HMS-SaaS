@@ -35,6 +35,12 @@ public class LabOrder {
     @Column(name = "ordered_by", nullable = true, columnDefinition = "UUID")
     private UUID orderedBy;
 
+    @Column(name = "ordered_by_doctor_name", nullable = true, columnDefinition = "VARCHAR(200)")
+    private String orderedByDoctorName;
+
+    @Column(name = "workflow_stage", nullable = true, columnDefinition = "VARCHAR(30)")
+    private String workflowStage;
+
     @Column(name = "order_number", nullable = true, columnDefinition = "VARCHAR(100)")
     private String orderNumber;
 
@@ -88,6 +94,14 @@ public class LabOrder {
 
     public UUID getOrderedBy() { return orderedBy; }
     public void setOrderedBy(UUID orderedBy) { this.orderedBy = orderedBy; }
+
+    public String getOrderedByDoctorName() { return orderedByDoctorName; }
+    public void setOrderedByDoctorName(String orderedByDoctorName) {
+        this.orderedByDoctorName = orderedByDoctorName;
+    }
+
+    public String getWorkflowStage() { return workflowStage; }
+    public void setWorkflowStage(String workflowStage) { this.workflowStage = workflowStage; }
 
     public String getOrderNumber() { return orderNumber; }
     public void setOrderNumber(String orderNumber) { this.orderNumber = orderNumber; }

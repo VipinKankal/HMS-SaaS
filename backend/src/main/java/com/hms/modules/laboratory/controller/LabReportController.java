@@ -13,6 +13,7 @@ import java.util.UUID;
 
 import com.hms.common.response.ApiResponse;
 import com.hms.common.web.RequestIdFilter;
+import com.hms.modules.document.dto.response.DocumentDownloadResponse;
 import com.hms.modules.laboratory.dto.response.LabReportResponse;
 import com.hms.modules.laboratory.service.LabReportService;
 @RestController
@@ -30,6 +31,13 @@ public class LabReportController {
             @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
         return ResponseEntity.ok(ApiResponse.success(
                 service.getByOrder(labOrderId), "Lab report retrieved", requestId));
+    }
+    @GetMapping("/order/{labOrderId}/print")
+    public ResponseEntity<ApiResponse<DocumentDownloadResponse>> printByOrder(
+            @PathVariable UUID labOrderId,
+            @RequestAttribute(name = RequestIdFilter.REQUEST_ATTRIBUTE, required = false) String requestId) {
+        return ResponseEntity.ok(ApiResponse.success(
+                service.issuePrintDownload(labOrderId), "Lab report print access granted", requestId));
     }
     @PostMapping({"/order/{labOrderId}/generate", "/orders/{labOrderId}/report/generate"})
     public ResponseEntity<ApiResponse<LabReportResponse>> generate(

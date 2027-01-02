@@ -1,18 +1,18 @@
 import { useRef, useMemo, useState, useEffect } from 'react';
-import { X, Clock3, Import, Search, History, AlertCircle, ChevronDown, ChevronLeft, ShieldCheck, ChevronRight, CheckCircle2, AlertTriangle } from 'lucide-react';
+import { X, Clock3, Import, Search, History, AlertCircle, ChevronDown, ShieldCheck, CheckCircle2, AlertTriangle } from 'lucide-react';
 
-import { LaboratoryReportPreview } from './laboratory-report-preview';
-import { baseOrders, analytesByTest, startingValues, previousValues, analyzerResults, departmentsForResults } from '../services/resultService';
+import { baseOrders, analytesByTest, startingValues, previousValues, analyzerResults, departmentsForResults, mapTemplateToResultAnalytes } from '../services/resultService';
 
 function calculatedValue(_analyte, _values, _order) {
   return '';
 }
 function validateValue(analyte, value) {
+  if (analyte.resultType === 'Interpretation') return value?.trim() ? 'normal' : 'empty';
   if (!value || !Number.isFinite(Number(value))) return 'empty';
   const numeric = Number(value);
-  if (analyte.criticalLow !== undefined && numeric < analyte.criticalLow || analyte.criticalHigh !== undefined && numeric > analyte.criticalHigh) return 'critical';
-  if (numeric < analyte.low) return 'low';
-  if (numeric > analyte.high) return 'high';
+  if ((analyte.criticalLow !== undefined && numeric < analyte.criticalLow) || (analyte.criticalHigh !== undefined && numeric > analyte.criticalHigh)) return 'critical';
+  if (analyte.low !== undefined && numeric < analyte.low) return 'low';
+  if (analyte.high !== undefined && numeric > analyte.high) return 'high';
   return 'normal';
 }
 function flagLabel(flag) {
@@ -25,9 +25,29 @@ function flagLabel(flag) {
 export function ResultEntryWorkflow({
   onNotice,
   onComplete,
-  collectedSamples = []
+  collectedSamples = [],
+  templateHandoff = null,
 }) {
-  const orders = useMemo(() => [...baseOrders, ...collectedSamples.filter(sample => !baseOrders.some(order => order.accession === sample.accession)).map(sample => ({
+  const templateOrder = useMemo(() => {
+    const test = templateHandoff?.test;
+    if (!test?.code || !templateHandoff?.template) return null;
+    return {
+      accession: `TPL-${test.code}`,
+      patient: 'Template preview',
+      initials: 'TP',
+      age: '—',
+      sex: '—',
+      test: test.name,
+      department: test.department,
+      sample: test.sample,
+      collectedAt: '—',
+      collector: 'Template setup',
+      status: 'Template preview',
+      isTemplatePreview: true,
+      templateAnalytes: mapTemplateToResultAnalytes(templateHandoff.template),
+    };
+  }, [templateHandoff]);
+  const orders = useMemo(() => [...(templateOrder ? [templateOrder] : []), ...baseOrders, ...collectedSamples.filter(sample => !baseOrders.some(order => order.accession === sample.accession)).map(sample => ({
     accession: sample.accession,
     patient: sample.patient,
     initials: sample.patient.split(/\\s+/).map(part => part.replace(/\\W/g, '').charAt(0)).join('').slice(0, 2),
@@ -42,16 +62,13 @@ export function ResultEntryWorkflow({
     }) : '—',
     collector: sample.collector,
     status: 'In progress'
-  }))], [collectedSamples]);
-  const [selectedId, setSelectedId] = useState('ACC-1042');
-  const [previewOpen, setPreviewOpen] = useState(false);
+  }))], [collectedSamples, templateOrder]);
+  const [selectedId, setSelectedId] = useState(templateOrder?.accession || 'ACC-1042');
   const [valuesByOrder, setValuesByOrder] = useState(startingValues);
   const [statusByOrder, setStatusByOrder] = useState({});
   const [query, setQuery] = useState('');
   const [departmentFilter, setDepartmentFilter] = useState('All departments');
   const [statusFilter, setStatusFilter] = useState('All statuses');
-  const [resultPage, setResultPage] = useState(1);
-  const resultPageSize = 8;
   const [sourceByOrder, setSourceByOrder] = useState({});
   const [fieldErrors, setFieldErrors] = useState({});
   const [touchedFields, setTouchedFields] = useState([]);
@@ -69,7 +86,7 @@ export function ResultEntryWorkflow({
   const saveActionRef = useRef(() => {});
   const selectedOrder = orders.find(order => order.accession === selectedId) || orders[0];
   const currentValues = valuesByOrder[selectedOrder.accession] || {};
-  const analytes = analytesByTest[selectedOrder.test] || [];
+  const analytes = selectedOrder.templateAnalytes || analytesByTest[selectedOrder.test] || [];
   const currentCritical = analytes.filter(analyte => validateValue(analyte, analyte.calculated ? calculatedValue(analyte, currentValues, selectedOrder) : currentValues[analyte.key]) === 'critical');
   const visibleOrders = useMemo(() => orders.filter(order => {
     const status = statusByOrder[order.accession] || order.status;
@@ -78,16 +95,6 @@ export function ResultEntryWorkflow({
     const matchesStatus = statusFilter === 'All statuses' || status === statusFilter;
     return matchesQuery && matchesDepartment && matchesStatus;
   }), [orders, query, departmentFilter, statusFilter, statusByOrder]);
-  const resultTotalPages = Math.max(1, Math.ceil(visibleOrders.length / resultPageSize));
-  const pagedOrders = visibleOrders.slice((resultPage - 1) * resultPageSize, resultPage * resultPageSize);
-  const resultRangeStart = visibleOrders.length ? (resultPage - 1) * resultPageSize + 1 : 0;
-  const resultRangeEnd = Math.min(resultPage * resultPageSize, visibleOrders.length);
-  useEffect(() => {
-    setResultPage(1);
-  }, [query, departmentFilter, statusFilter]);
-  useEffect(() => {
-    setResultPage(current => Math.min(current, resultTotalPages));
-  }, [resultTotalPages]);
   const importAnalyzer = () => {
     const incoming = analyzerResults[selectedOrder.accession];
     if (!incoming) {
@@ -109,6 +116,7 @@ export function ResultEntryWorkflow({
     onNotice(`Latest analyzer result imported for ${selectedOrder.accession}.`);
   };
   const saveDraft = () => {
+    if (selectedOrder.isTemplatePreview) return;
     setStatusByOrder(current => ({
       ...current,
       [selectedOrder.accession]: 'Draft'
@@ -116,10 +124,11 @@ export function ResultEntryWorkflow({
     onNotice(`Draft saved for ${selectedOrder.accession}.`);
   };
   const completeEntry = () => {
-    const missing = analytes.filter(analyte => !analyte.calculated && !currentValues[analyte.key]?.trim());
+    if (selectedOrder.isTemplatePreview) return;
+    const missing = analytes.filter(analyte => !analyte.calculated && !analyte.disabled && !currentValues[analyte.key]?.trim());
     if (missing.length) {
       setFieldErrors(Object.fromEntries(missing.map(analyte => [analyte.key, 'Required to complete result entry'])));
-      onNotice(`${missing.length} required result${missing.length === 1 ? '' : 's'} missing. Complete the highlighted fields or preview with warnings.`);
+      onNotice(`${missing.length} required result${missing.length === 1 ? '' : 's'} missing. Complete the highlighted fields before continuing.`);
       document.getElementById(`result-${missing[0].key}`)?.focus();
       return;
     }
@@ -153,31 +162,6 @@ export function ResultEntryWorkflow({
     }));
     onComplete(report);
     onNotice(`${selectedOrder.accession} result entry completed and added to Reports & Verification. No verification or release was performed.`);
-  };
-  const previewData = {
-    accession: selectedOrder.accession,
-    patient: selectedOrder.patient,
-    ageSex: `${selectedOrder.age}/${selectedOrder.sex}`,
-    department: selectedOrder.department,
-    test: selectedOrder.test,
-    collected: selectedOrder.collectedAt,
-    sample: selectedOrder.sample,
-    referredBy: 'Dr. K. Rao',
-    status: statusByOrder[selectedOrder.accession] === 'Completed' ? 'Pending Verify' : statusByOrder[selectedOrder.accession] || 'Draft',
-    results: analytes.map(analyte => {
-      const value = analyte.calculated ? calculatedValue(analyte, currentValues, selectedOrder) : currentValues[analyte.key] || '';
-      const flag = validateValue(analyte, value);
-      return {
-        name: analyte.label,
-        value,
-        unit: analyte.unit,
-        range: analyte.reference,
-        flag: flag === 'high' ? 'High' : flag === 'low' ? 'Low' : flag === 'critical' ? 'Critical' : value ? 'Normal' : 'Pending',
-        method: analyte.calculated ? `Calculated · ${analyte.formula || 'formula unavailable'}` : sourceByOrder[selectedOrder.accession] ? 'Analyzer' : 'Manual'
-      };
-    }),
-    comments,
-    warnings: analytes.filter(analyte => !analyte.calculated && !currentValues[analyte.key]?.trim()).map(analyte => `Missing required result: ${analyte.label}`)
   };
   importActionRef.current = importAnalyzer;
   saveActionRef.current = saveDraft;
@@ -222,7 +206,8 @@ export function ResultEntryWorkflow({
   };
   const submitForVerification = event => {
     event.preventDefault();
-    const missing = analytes.filter(analyte => !analyte.calculated && !currentValues[analyte.key]?.trim());
+    if (selectedOrder.isTemplatePreview) return;
+    const missing = analytes.filter(analyte => !analyte.calculated && !analyte.disabled && !currentValues[analyte.key]?.trim());
     if (missing.length) {
       const nextErrors = Object.fromEntries(missing.map(analyte => [analyte.key, 'Required before verification']));
       setFieldErrors(nextErrors);
@@ -250,31 +235,23 @@ export function ResultEntryWorkflow({
     onNotice(`Critical value notification logged for ${selectedOrder.accession}.`);
     if (submitAfterNotification) markForVerification();
   };
-  if (previewOpen) return <LaboratoryReportPreview data={previewData} backLabel="Back to Result Entry" onBack={() => setPreviewOpen(false)} onSaveDraft={saveDraft} />;
   return <section className="result-workspace" aria-label="Result entry">
     <div className="result-page-heading"><div><div className="sample-page-eyebrow">RESULTS WORKFLOW <i /> TEST CATALOG</div><h2 style={{
           fontSize: '18px'
         }}>Result Entry</h2><p>Enter, validate, and submit results for verification.</p></div></div>
+    {selectedOrder.isTemplatePreview && <div className="result-template-preview" role="status"><strong>Template preview — not a patient order.</strong><span>Review the saved analyte setup below. Select a worklist order to enter patient results.</span></div>}
     <div className="result-shortcut-note"><span><b>Tab</b> next field</span><span><b>Enter</b> next analyte</span><span><b>⌘S</b> save draft</span></div>
     <div className="result-workspace-panel">
-      <aside className="result-worklist"><div className="result-worklist-heading"><div><span className="result-worklist-kicker">WORKLIST</span><strong>Pending results</strong></div><span className="result-worklist-count">{visibleOrders.length}</span></div><label className="result-search"><Search size={14} /><input aria-label="Search results worklist" placeholder="Search accession or patient" value={query} onChange={event => setQuery(event.target.value)} /></label><label className="result-filter"><select aria-label="Department" value={departmentFilter} onChange={event => setDepartmentFilter(event.target.value)}><option>All departments</option>{departmentsForResults.map(department => <option key={department}>{department}</option>)}</select><ChevronDown size={14} /></label><label className="result-filter"><span className="sr-only">Status</span><select value={statusFilter} onChange={event => setStatusFilter(event.target.value)}><option>All statuses</option><option>Draft</option><option>In progress</option><option>Completed</option><option>For verification</option></select><ChevronDown size={14} /></label><div className="result-order-list">{pagedOrders.map(order => {
+      <aside className="result-worklist"><div className="result-worklist-heading"><div><span className="result-worklist-kicker">WORKLIST</span><strong>Pending results</strong></div><span className="result-worklist-count">{visibleOrders.length}</span></div><label className="result-search"><Search size={14} /><input aria-label="Search results worklist" placeholder="Search accession or patient" value={query} onChange={event => setQuery(event.target.value)} /></label><label className="result-filter"><select aria-label="Department" value={departmentFilter} onChange={event => setDepartmentFilter(event.target.value)}><option>All departments</option>{departmentsForResults.map(department => <option key={department}>{department}</option>)}</select><ChevronDown size={14} /></label><label className="result-filter"><select aria-label="Status" value={statusFilter} onChange={event => setStatusFilter(event.target.value)}><option>All statuses</option><option>Draft</option><option>In progress</option><option>Completed</option><option>For verification</option></select><ChevronDown size={14} /></label><div className="result-order-list">{visibleOrders.map(order => {
             const status = statusByOrder[order.accession] || order.status;
             return <button type="button" key={order.accession} className={`result-order ${selectedId === order.accession ? 'active' : ''}`} onClick={() => {
               setSelectedId(order.accession);
               setFieldErrors({});
               setComments('');
             }}><span className="result-order-top"><strong>{order.accession}</strong><span className={`result-order-status ${status === 'Completed' ? 'complete' : status === 'For verification' ? 'verify' : ''}`}>{status === 'Completed' ? <CheckCircle2 size={12} /> : status === 'For verification' ? <ShieldCheck size={12} /> : <Clock3 size={12} />}</span></span><span className="result-order-patient">{order.patient}</span><span className="result-order-test">{order.test}<i>{order.department}</i></span></button>;
-          })}{visibleOrders.length === 0 && <div className="result-worklist-empty">No matching orders.</div>}</div>
-        <div className="result-worklist-footer">
-          <span>{resultRangeStart}–{resultRangeEnd} of {visibleOrders.length}{visibleOrders.length > resultPageSize && <> · {resultPage}/{resultTotalPages}</>}</span>
-          {visibleOrders.length > resultPageSize && <nav className="result-pagination" aria-label="Pending results pagination">
-            <button type="button" aria-label="Previous pending results page" disabled={resultPage === 1} onClick={() => setResultPage(current => Math.max(1, current - 1))}><ChevronLeft size={12} /></button>
-            {Array.from({ length: resultTotalPages }, (_, index) => index + 1).map(pageNumber => <button type="button" key={pageNumber} aria-label={`Pending results page ${pageNumber}`} aria-current={resultPage === pageNumber ? 'page' : undefined} onClick={() => setResultPage(pageNumber)}>{pageNumber}</button>)}
-            <button type="button" aria-label="Next pending results page" disabled={resultPage === resultTotalPages} onClick={() => setResultPage(current => Math.min(resultTotalPages, current + 1))}><ChevronRight size={12} /></button>
-          </nav>}
-        </div>
-        <div className="result-legend"><strong>Legend</strong><span><Clock3 size={12} />In progress</span><span><CheckCircle2 size={12} />Completed</span><span><AlertCircle size={12} />Critical</span></div></aside>
+          })}{visibleOrders.length === 0 && <div className="result-worklist-empty">No matching orders.</div>}</div><div className="result-legend"><strong>Legend</strong><span><Clock3 size={12} />In progress</span><span><CheckCircle2 size={12} />Completed</span><span><AlertCircle size={12} />Critical</span></div></aside>
       <form id="result-entry-form" className="result-entry-form" onSubmit={submitForVerification} noValidate>
+        <fieldset className="result-entry-fields" disabled={selectedOrder.isTemplatePreview}>
         <div className="result-patient-card"><div className="result-avatar">{selectedOrder.initials}</div><div className="result-patient-main"><div className="result-patient-title"><strong>{selectedOrder.accession}</strong><span>·</span><b>{selectedOrder.patient}</b><span>·</span><span>{selectedOrder.age}/{selectedOrder.sex}</span><span className="result-test-chip">{selectedOrder.test}</span></div><div className="result-sample-meta"><span>Sample: <b>{selectedOrder.sample}</b></span><i /><span>Collected {selectedOrder.collectedAt}</span><i /><span>By: <b>{selectedOrder.collector}</b></span></div></div><div className="result-status-indicator"><span className="secure-dot" />{statusByOrder[selectedOrder.accession] || selectedOrder.status}</div></div>
         {sourceByOrder[selectedOrder.accession] && <div className="analyzer-source"><Import size={14} /><span>Imported from analyzer</span><b>{sourceByOrder[selectedOrder.accession]}</b><button type="button" aria-label="Clear analyzer source" onClick={() => setSourceByOrder(current => {
             const next = {
@@ -289,7 +266,7 @@ export function ResultEntryWorkflow({
                 const value = analyte.calculated ? calculatedValue(analyte, currentValues, selectedOrder) : currentValues[analyte.key] || '';
                 const flag = touchedFields.includes(`${selectedOrder.accession}:${analyte.key}`) || value ? validateValue(analyte, value) : 'empty';
                 const previous = previousValues[selectedOrder.accession]?.[analyte.key];
-                const delta = previous && value ? Number(value) - Number(previous.value) : null;
+                const delta = previous && value && Number.isFinite(Number(value)) ? Number(value) - Number(previous.value) : null;
                 const deltaAlert = delta !== null && Math.abs(delta) > (analyte.deltaThreshold ?? Number.POSITIVE_INFINITY);
                 return <tr key={analyte.key} className={flag === 'critical' ? 'critical-row' : ''}><td><span className="analyte-name">{analyte.label}{analyte.calculated && <span className="calculated-pill" title={`Simulation only — calculation disabled. Formula reference: ${analyte.formula}`}>Calculated · disabled</span>}</span>{fieldErrors[analyte.key] && <small className="analyte-error">{fieldErrors[analyte.key]}</small>}</td><td style={{
                     textAlign: 'center'
@@ -311,6 +288,7 @@ export function ResultEntryWorkflow({
               })}</tbody></table></div>
         <label className="result-comments"><span>Comments</span><textarea rows={2} placeholder="Add a note for the verification team…" value={comments} onChange={event => setComments(event.target.value)} /></label>
         <div className="result-form-footer"><span><CheckCircle2 size={14} />Auto-validation runs when you leave a result field.</span><div><button type="button" className="result-save-button" onClick={saveDraft}>Save Draft</button><button type="submit" className="result-submit-button"><ShieldCheck size={14} />Submit for Verify</button></div></div>
+        </fieldset>
       </form>
     </div>
     {criticalPrompt && <div className="result-modal-backdrop" onMouseDown={event => {

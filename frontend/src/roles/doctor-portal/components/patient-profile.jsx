@@ -16,9 +16,10 @@ import {
 
 import { sanitizeClinicalNoteHtml } from './clinical-note-editor';
 import { fetchDoctorPatientHistory } from '../services/doctorPatientHistoryApi.js';
+import LabWorkflowTimeline from '../../../components/laboratory/LabWorkflowTimeline';
 
 const PrescriptionPdfDocument = lazy(() => import('../../../pdftemplate/PrescriptionPdfDocument'));
-const LabReportDocument = lazy(() => import('../../laboratory/components/LabReportDocument.jsx'));
+const LabReportDocument = lazy(() => import('../../../pdftemplate/LabReportDocument'));
 const PAGE_SIZE = 5;
 
 function cleanComplaint(value) {
@@ -435,6 +436,19 @@ export default function PatientProfile({ patient, doctorProfile, onStartConsulta
             {(selectedVisit || labReportsError) && (
               <div className="patient-history-document-group">
                 <h3>Lab Reports</h3>
+                {(selectedVisit?.labOrders || []).length > 0 && (
+                  <div className="patient-history-lab-workflows">
+                    {selectedVisit.labOrders.map((order) => (
+                      <article key={order.id}>
+                        <strong>{order.tokenNumber || order.orderNumber || 'Lab booking'}</strong>
+                        <small>
+                          Referred by {order.orderedByDoctorName || selectedVisit.doctorName || 'Doctor'}
+                        </small>
+                        <LabWorkflowTimeline status={order.workflowStatus || order.status} />
+                      </article>
+                    ))}
+                  </div>
+                )}
                 {labReportsError ? (
                   <p role="status">
                     {labReportsError === 'permission'
@@ -573,7 +587,12 @@ export default function PatientProfile({ patient, doctorProfile, onStartConsulta
                   />
                 ) : (
                   <LabReportDocument
-                    doctor={{ name: selectedVisit?.doctorName || doctorProfile?.fullName || '—' }}
+                    doctor={{
+                      name: activeLabReport?.order?.orderedByDoctorName
+                        || selectedVisit?.doctorName
+                        || doctorProfile?.fullName
+                        || '—',
+                    }}
                     patient={{
                       name: patient.name || '—',
                       uhid: patient.displayId || patient.id || '—',

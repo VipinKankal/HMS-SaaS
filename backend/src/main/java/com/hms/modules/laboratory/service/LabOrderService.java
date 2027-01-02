@@ -33,6 +33,7 @@ import com.hms.modules.laboratory.repository.LabTestMasterRepository;
 import com.hms.modules.patientbilling.service.PatientCancellationAdjustmentService;
 import com.hms.modules.opd.service.NumberingService;
 import com.hms.modules.pricing.service.LaboratoryPricing;
+import com.hms.modules.doctor.dto.response.DoctorBookingOptionResponse;
 import com.hms.modules.doctor.repository.DoctorProfileRepository;
 import com.hms.modules.doctor.service.DoctorPortalService;
 
@@ -48,6 +49,12 @@ public class LabOrderService {
     private static final String NUMBER_PREFIX = "LAB-";
     private static final String DEFAULT_STATUS = "ORDERED";
     private static final String DEFAULT_ITEM_STATUS = "PENDING";
+    private static final Map<String, Integer> WORKFLOW_STAGE_RANKS = Map.of(
+            "BOOKED", 0,
+            "SAMPLE_COLLECTED", 1,
+            "RESULT_ENTERED", 2,
+            "VERIFIED", 3,
+            "FINALIZED", 4);
     private static final String AUDIT_MODULE = "LABORATORY";
     private static final String AUDIT_ENTITY_TYPE = "LabOrder";
 
@@ -111,6 +118,7 @@ public class LabOrderService {
 
     @Transactional(readOnly = true)
     public PageResponse<LabOrderResponse> list(UUID patientId, String status, int page, int size) {
+        authorizationService.requireAnyPermission("LAB_ORDER_VIEW", "LAB_RESULT_VIEW");
         UUID branchId = authorizationService.requireBranchId();
         Pageable pageRequest = PageRequests.of(page, size, Sort.by(Sort.Direction.DESC, "orderedAt"));
         Page<LabOrder> results = repository.search(patientId, status, branchId, pageRequest);
@@ -119,6 +127,7 @@ public class LabOrderService {
 
     @Transactional(readOnly = true)
     public LabOrderResponse get(UUID id) {
+        authorizationService.requireAnyPermission("LAB_ORDER_VIEW", "LAB_RESULT_VIEW");
         return toResponse(requireOrder(id));
     }
 
@@ -139,12 +148,16 @@ public class LabOrderService {
         entity.setPatientId(request.patientId());
         entity.setOpdVisitId(request.opdVisitId());
         entity.setAdmissionId(request.admissionId());
-        entity.setOrderedBy(resolveOrderingDoctorId(request.orderedBy(), organizationId, branchId));
+        DoctorBookingOptionResponse orderingDoctor =
+                resolveOrderingDoctor(request.orderedBy(), organizationId, branchId);
+        entity.setOrderedBy(orderingDoctor == null ? null : orderingDoctor.doctorId());
+        entity.setOrderedByDoctorName(doctorDisplayName(orderingDoctor));
         entity.setPriority(request.priority());
         entity.setClinicalNotes(request.clinicalNotes());
         entity.setDisplayedBookingAt(request.displayedBookingAt());
         Instant now = Instant.now();
         entity.setStatus(DEFAULT_STATUS);
+        entity.setWorkflowStage("BOOKED");
         entity.setOrderedAt(now);
         entity.setCreatedAt(now);
         entity.setUpdatedAt(now);
@@ -165,28 +178,59 @@ public class LabOrderService {
         return toResponse(saved, bill == null ? null : bill.id());
     }
 
-    private UUID resolveOrderingDoctorId(UUID requestedDoctorId, UUID organizationId, UUID branchId) {
+    private DoctorBookingOptionResponse resolveOrderingDoctor(
+            UUID requestedDoctorId, UUID organizationId, UUID branchId) {
         UUID candidate = requestedDoctorId != null ? requestedDoctorId : authorizationService.currentUserId();
         if (candidate == null)
             return null;
 
         var eligibleDoctors = doctorProfileRepository.findBookingOptions(organizationId, branchId, null);
-        UUID doctorId = eligibleDoctors.stream()
-                .filter(option -> option != null && option.doctorId() != null && option.doctorId().equals(candidate))
-            .map(option -> option.doctorId())
+        DoctorBookingOptionResponse doctor = eligibleDoctors.stream()
+                .filter(option -> option != null && option.doctorId() != null
+                        && option.doctorId().equals(candidate))
                 .findFirst()
                 .orElseGet(() -> eligibleDoctors.stream()
-                        .filter(option -> option != null && option.userId() != null && option.userId().equals(candidate))
-                .map(option -> option.doctorId())
+                        .filter(option -> option != null && option.userId() != null
+                                && option.userId().equals(candidate))
                         .findFirst()
                         .orElse(null));
-        if (doctorId != null)
-            return doctorId;
+        if (doctor != null) return doctor;
         if (requestedDoctorId != null) {
             throw new BusinessValidationException("LAB_ORDER_DOCTOR_UNAVAILABLE",
                     "Ordering doctor must be active in the current branch");
         }
         return null;
+    }
+
+    private static String doctorDisplayName(DoctorBookingOptionResponse doctor) {
+        if (doctor == null) return null;
+        String name = java.util.stream.Stream.of(
+                doctor.firstName(), doctor.middleName(), doctor.lastName())
+                .filter(value -> value != null && !value.isBlank())
+                .collect(java.util.stream.Collectors.joining(" "));
+        return name.isBlank() ? null : "Dr. " + name;
+    }
+
+    public void advanceWorkflowStage(LabOrder order, String workflowStage) {
+        if (order == null || "CANCELLED".equals(order.getWorkflowStage())
+                || "CANCELLED".equals(order.getStatus())) {
+            return;
+        }
+        requireScope(order);
+        int currentRank = WORKFLOW_STAGE_RANKS.getOrDefault(
+                workflowStageFor(order), WORKFLOW_STAGE_RANKS.get("BOOKED"));
+        int requestedRank = WORKFLOW_STAGE_RANKS.getOrDefault(workflowStage, -1);
+        if (requestedRank > currentRank) {
+            order.setWorkflowStage(workflowStage);
+            order.setUpdatedAt(Instant.now());
+            repository.save(order);
+        }
+    }
+
+    private static String workflowStageFor(LabOrder order) {
+        if ("CANCELLED".equals(order.getStatus())) return "CANCELLED";
+        if ("REPORTED".equals(order.getStatus())) return "FINALIZED";
+        return order.getWorkflowStage() == null ? "BOOKED" : order.getWorkflowStage();
     }
 
     @Transactional
@@ -201,6 +245,9 @@ public class LabOrderService {
         }
         transitionPolicy.validate(entity.getStatus(), requestedStatus);
         entity.setStatus(requestedStatus);
+        if ("CANCELLED".equals(requestedStatus)) {
+            entity.setWorkflowStage("CANCELLED");
+        }
         entity.setUpdatedAt(Instant.now());
         LabOrder saved = repository.save(entity);
         auditService.record(AuditService.AuditEntry.of(
@@ -217,6 +264,7 @@ public class LabOrderService {
         }
         transitionPolicy.validate(entity.getStatus(), "REPORTED");
         entity.setStatus("REPORTED");
+        entity.setWorkflowStage("FINALIZED");
         entity.setUpdatedAt(Instant.now());
         LabOrder saved = repository.save(entity);
         auditService.record(AuditService.AuditEntry.of(
@@ -258,6 +306,7 @@ public class LabOrderService {
         });
         itemRepository.saveAll(items);
         order.setStatus("CANCELLED");
+        order.setWorkflowStage("CANCELLED");
         order.setUpdatedAt(Instant.now());
         LabOrder saved = repository.save(order);
         auditService.record(AuditService.AuditEntry.of(
@@ -310,15 +359,17 @@ public class LabOrderService {
     }
 
     private LabOrderResponse toResponse(LabOrder entity) {
-        return toResponse(entity, billingService.billIdForOrder(entity.getId()));
+        return toResponse(entity, authorizationService.hasRole("DOCTOR")
+                ? null : billingService.billIdForOrder(entity.getId()));
     }
 
     private LabOrderResponse toResponse(LabOrder entity, UUID patientBillId) {
         List<LabOrderItem> items = itemRepository.findByLabOrderId(entity.getId());
-        String billingStatus;
-        if ("CANCELLED".equals(entity.getStatus())) {
+        boolean doctor = authorizationService.hasRole("DOCTOR");
+        String billingStatus = null;
+        if (!doctor && "CANCELLED".equals(entity.getStatus())) {
             billingStatus = "CANCELLED";
-        } else {
+        } else if (!doctor) {
             List<String> billingStatuses = items.stream().map(billingService::billingStatus).toList();
             billingStatus = billingStatuses.isEmpty() ? "PENDING_BILLING"
                     : billingStatuses.contains("PENDING_PRICING") ? "PENDING_PRICING"
@@ -326,7 +377,9 @@ public class LabOrderService {
                                     : billingStatuses.stream().anyMatch("BILLED"::equals) ? "PARTIALLY_BILLED"
                                             : "PENDING_BILLING";
         }
-        return LabOrderMapper.toResponse(entity, items, billingStatus, patientBillId);
+        return LabOrderMapper.toResponse(
+                entity, items, billingStatus, patientBillId, !doctor, !doctor,
+                workflowStageFor(entity), entity.getOrderNumber(), entity.getOrderedByDoctorName());
     }
 
     public LabOrder requireOrder(UUID id) {

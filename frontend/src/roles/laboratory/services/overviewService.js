@@ -1,4 +1,4 @@
-import { Clock3, Activity, FlaskConical, AlertTriangle } from 'lucide-react';
+import { Activity, AlertTriangle, Clock3, FlaskConical } from 'lucide-react';
 
 export const metrics = [{
   label: 'Today’s orders',

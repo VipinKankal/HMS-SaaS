@@ -64,3 +64,18 @@
 }
 
 .kft-backdrop{z-index:1200}
+.kft-test-summary{margin-bottom:18px;padding-bottom:18px;border-bottom:1px solid #edf0f4}
+.kft-test-summary-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr)) minmax(130px,.8fr);align-items:end;gap:12px}
+.kft-test-summary-grid>span{display:flex;min-width:0;flex-direction:column;gap:6px;padding:8px 0}
+.kft-test-summary-grid small{color:#8b96a7;font-size:8px;font-weight:750;letter-spacing:.5px}
+.kft-test-summary-grid strong{overflow-wrap:anywhere;color:#344258;font-size:11px}
+.kft-test-summary-grid .kft-field{font-size:9px}
+.kft-test-summary .kft-demo-alert{margin-top:14px}
+.kft-analyte-card{margin-bottom:12px;padding:14px;border:1px solid #e8edf3;border-radius:8px;background:#fff}
+.kft-analyte-heading{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;color:#35435a;font-size:11px}
+.kft-analyte-card .kft-field-wide{grid-column:1/-1}
+.kft-analyte-card .kft-check-row{margin:0;padding:10px 0}
+.kft-level-field{margin:0;padding:10px 12px;border:1px solid #e7ebf1;border-radius:6px}
+.kft-level-field legend{padding:0 4px;color:#58667a;font-size:10px;font-weight:650}
+.kft-empty-note{padding:12px;color:#8792a2;font-size:10px}
+@media(max-width:800px){.kft-test-summary-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.kft-test-summary-grid .kft-field{grid-column:1/-1}}

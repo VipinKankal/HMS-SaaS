@@ -7,6 +7,7 @@ import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -17,6 +18,7 @@ import org.mockito.ArgumentCaptor;
 
 import com.hms.security.rbac.entity.Permission;
 import com.hms.security.rbac.entity.Role;
+import com.hms.security.rbac.entity.RolePermission;
 import com.hms.security.rbac.repository.PermissionRepository;
 import com.hms.security.rbac.repository.RolePermissionRepository;
 import com.hms.security.rbac.repository.RoleRepository;
@@ -80,6 +82,100 @@ class TenantRoleProvisionerPolicyTest {
                                 .doesNotContain("CONSULTATION_CREATE");
                 assertThat(TenantRoleProvisioner.permissionCodesFor("RECEPTIONIST"))
                                 .doesNotContain("DOCTOR_CLINICAL_RECORD_VIEW");
+                assertThat(TenantRoleProvisioner.permissionCodesFor("RECEPTIONIST"))
+                                .contains("LAB_ORDER_VIEW", "LAB_REPORT_PRINT")
+                                .doesNotContain("LAB_RESULT_VIEW");
+                assertThat(TenantRoleProvisioner.permissionCodesFor("LABORATORY_STAFF"))
+                                .contains("PATIENT_VIEW", "LAB_ORDER_VIEW", "LAB_ORDER_CREATE", "LAB_RESULT_VIEW",
+                                                "LAB_RESULT_ENTER", "LAB_RESULT_VERIFY",
+                                                "LAB_RESULT_FINALIZE", "LAB_RESULT_AMEND");
+        }
+
+        @Test
+        void reconcilesLaboratoryWorkflowPermissionsOnExistingRoles() {
+                UUID organizationId = UUID.randomUUID();
+                Role staff = new Role();
+                staff.setId(UUID.randomUUID());
+                staff.setOrganizationId(organizationId);
+                staff.setCode("LABORATORY_STAFF");
+                staff.setStatus("ACTIVE");
+
+                RoleRepository roles = mock(RoleRepository.class);
+                PermissionRepository permissions = mock(PermissionRepository.class);
+                RolePermissionRepository rolePermissions = mock(RolePermissionRepository.class);
+                Permission orderView = activePermission("LAB_ORDER_VIEW");
+                Permission orderCreate = activePermission("LAB_ORDER_CREATE");
+                when(roles.findFirstByOrganizationIdAndCode(organizationId, "LABORATORY_STAFF"))
+                                .thenReturn(Optional.of(staff));
+                when(permissions.findByCodeIn(any())).thenReturn(List.of(orderView, orderCreate));
+
+                TenantRoleProvisioner provisioner = new TenantRoleProvisioner(
+                                roles, permissions, rolePermissions, mock(UserRoleRepository.class),
+                                mock(UserBranchRepository.class));
+
+                provisioner.ensureRole(organizationId, "LABORATORY_STAFF");
+
+                verify(permissions).findByCodeIn(Set.of(
+                                "PATIENT_VIEW", "LAB_ORDER_VIEW", "LAB_ORDER_CREATE", "LAB_RESULT_VIEW",
+                                "LAB_RESULT_ENTER", "LAB_RESULT_VERIFY", "LAB_RESULT_FINALIZE", "LAB_RESULT_AMEND"));
+                verify(rolePermissions).findByRoleId(staff.getId());
+                ArgumentCaptor<Iterable<RolePermission>> links = ArgumentCaptor.captor();
+                verify(rolePermissions).saveAll(links.capture());
+                List<UUID> permissionIds = new ArrayList<>();
+                links.getValue().forEach(link -> permissionIds.add(link.getPermissionId()));
+                assertThat(permissionIds)
+                                .contains(orderView.getId(), orderCreate.getId());
+        }
+
+        @Test
+        void reconcilesLabOrderReadPermissionOnExistingReceptionistRole() {
+                UUID organizationId = UUID.randomUUID();
+                Role receptionist = new Role();
+                receptionist.setId(UUID.randomUUID());
+                receptionist.setOrganizationId(organizationId);
+                receptionist.setCode("RECEPTIONIST");
+                receptionist.setStatus("ACTIVE");
+
+                RoleRepository roles = mock(RoleRepository.class);
+                PermissionRepository permissions = mock(PermissionRepository.class);
+                RolePermissionRepository rolePermissions = mock(RolePermissionRepository.class);
+                Permission orderView = activePermission("LAB_ORDER_VIEW");
+                Permission labReportPrint = activePermission("LAB_REPORT_PRINT");
+                Permission resultView = activePermission("LAB_RESULT_VIEW");
+                RolePermission resultViewLink = new RolePermission();
+                resultViewLink.setRoleId(receptionist.getId());
+                resultViewLink.setPermissionId(resultView.getId());
+                when(roles.findFirstByOrganizationIdAndCode(organizationId, "RECEPTIONIST"))
+                                .thenReturn(Optional.of(receptionist));
+                when(permissions.findByCodeIn(Set.of("LAB_ORDER_VIEW", "LAB_REPORT_PRINT")))
+                                .thenReturn(List.of(orderView, labReportPrint));
+                when(permissions.findByCodeIn(Set.of("LAB_RESULT_VIEW"))).thenReturn(List.of(resultView));
+                when(rolePermissions.findByRoleId(receptionist.getId())).thenReturn(List.of(resultViewLink));
+
+                TenantRoleProvisioner provisioner = new TenantRoleProvisioner(
+                                roles, permissions, rolePermissions, mock(UserRoleRepository.class),
+                                mock(UserBranchRepository.class));
+
+                provisioner.ensureRole(organizationId, "RECEPTIONIST");
+
+                verify(permissions).findByCodeIn(Set.of("LAB_ORDER_VIEW", "LAB_REPORT_PRINT"));
+                verify(permissions).findByCodeIn(Set.of("LAB_RESULT_VIEW"));
+                verify(rolePermissions).deleteAll(List.of(resultViewLink));
+                ArgumentCaptor<Iterable<RolePermission>> links = ArgumentCaptor.captor();
+                verify(rolePermissions).saveAll(links.capture());
+                List<UUID> permissionIds = new ArrayList<>();
+                links.getValue().forEach(link -> permissionIds.add(link.getPermissionId()));
+                assertThat(permissionIds)
+                                .contains(orderView.getId(), labReportPrint.getId())
+                                .doesNotContain(resultView.getId());
+        }
+
+        private static Permission activePermission(String code) {
+                Permission permission = new Permission();
+                permission.setId(UUID.randomUUID());
+                permission.setCode(code);
+                permission.setStatus("ACTIVE");
+                return permission;
         }
 
         @Test

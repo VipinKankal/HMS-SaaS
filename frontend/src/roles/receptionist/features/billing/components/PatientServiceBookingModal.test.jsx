@@ -69,6 +69,7 @@ describe('PatientServiceBookingModal', () => {
       id,
       patientId: 'patient-1',
       branchId: 'branch-1',
+      billNumber: `BL-${id}`,
       status: 'ISSUED',
       grandTotal: 800,
       paidAmount: 0,
@@ -109,6 +110,7 @@ describe('PatientServiceBookingModal', () => {
     createLaboratoryOrder.mockResolvedValue({
       id: 'lab-order-1',
       orderNumber: 'LAB-001',
+      tokenNumber: 'T-001',
       patientBillId: 'bill-1',
     });
     createRadiologyOrder.mockResolvedValue({
@@ -192,6 +194,10 @@ describe('PatientServiceBookingModal', () => {
     );
     expect(recordPatientPayment).not.toHaveBeenCalled();
     expect(await screen.findByText(/invoice remains due for later payment/i)).toBeInTheDocument();
+    const receipt = screen.getByRole('region', { name: 'Booking receipt' });
+    expect(receipt).toHaveTextContent('Token number: T-001');
+    expect(receipt).toHaveTextContent('Invoice reference: BL-bill-1');
+    expect(receipt).toHaveTextContent('Payment status: DUE');
   });
 
   it('defaults to the latest active visit doctor and submits the profile ID', async () => {
@@ -462,6 +468,9 @@ describe('PatientServiceBookingModal', () => {
     expect(fetchPatientReceiptByPayment).toHaveBeenCalledWith('payment-1');
     expect(await screen.findByText(/partial payment recorded; ₹500\.00 remains outstanding/i))
       .toBeInTheDocument();
+    const receipt = screen.getByRole('region', { name: 'Booking receipt' });
+    expect(receipt).toHaveTextContent('Payment status: PARTIAL');
+    expect(receipt).toHaveTextContent('Payment receipt reference: RCPT-1');
     expect(screen.getByLabelText('Issued invoice summary')).toHaveTextContent('Invoice total: ₹800');
     expect(screen.getByLabelText('Issued invoice summary')).toHaveTextContent(
       'Remaining outstanding: ₹500'

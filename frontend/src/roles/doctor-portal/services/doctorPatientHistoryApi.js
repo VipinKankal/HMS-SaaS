@@ -104,6 +104,7 @@ export async function fetchDoctorPatientHistory(patientId, { signal } = {}) {
       consultation: consultations[0] || null,
       prescriptions,
       vitals: vitalRows.filter((vital) => vital.opdVisitId === visit.id),
+      labOrders: labOrders.filter((order) => order.opdVisitId === visit.id),
       labReports: reportResults.map(({ report }) => report).filter(Boolean),
     };
   }));

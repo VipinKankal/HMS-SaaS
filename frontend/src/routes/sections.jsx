@@ -25,7 +25,11 @@ const ReceptionistLayout = lazyNamed(
   'ReceptionistLayout'
 );
 const DoctorPortal = lazy(() => import('../roles/doctor-portal/components/doctor-portal'));
-const LaboratoryDemoPage = lazy(() => import('../roles/laboratory/LaboratoryDemoPage'));
+const LaboratoryApp = lazy(() => import('../roles/laboratory/App'));
+const HospitalSessionRecoveryEnrollmentPage = lazyNamed(
+  () => import('../roles/hospital/session-recovery/HospitalSessionRecoveryEnrollmentPage'),
+  'HospitalSessionRecoveryEnrollmentPage'
+);
 
 const RadiologyStudyQc = lazy(() => import('../roles/radiology/pages/StudyQc'));
 const RadiologyRequests = lazy(() => import('../roles/radiology/pages/Requests'));
@@ -302,11 +306,21 @@ const routesSection = [
     children: receptionistRoutes,
   },
   {
+    path: 'laboratory/session-recovery',
+    element: (
+      <HospitalRoleGuard role="LABORATORY">
+        <Suspense fallback={renderFallback()}>
+          <HospitalSessionRecoveryEnrollmentPage role="LABORATORY_STAFF" />
+        </Suspense>
+      </HospitalRoleGuard>
+    ),
+  },
+  {
     path: 'laboratory',
     element: (
       <HospitalRoleGuard role="LABORATORY">
         <Suspense fallback={renderFallback()}>
-          <LaboratoryDemoPage />
+          <LaboratoryApp />
         </Suspense>
       </HospitalRoleGuard>
     ),

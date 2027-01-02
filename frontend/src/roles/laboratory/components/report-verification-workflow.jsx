@@ -1,8 +1,7 @@
-import { useMemo, useState, useEffect } from 'react';
-import { X, Mail, Check, Search, Printer, FileText, CheckCheck, ChevronLeft, CircleCheck, ShieldCheck, ChevronRight, AlertTriangle } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { X, Mail, Check, Search, Printer, FileText, CheckCheck, CircleCheck, ShieldCheck, AlertTriangle } from 'lucide-react';
 
 import { reportSeed } from '../services/reportService';
-import { LaboratoryReportPreview } from './laboratory-report-preview';
 
 const tabs = ['Pending Verify', 'Verified', 'Released', 'Amended'];
 export function ReportVerificationWorkflow({
@@ -12,7 +11,6 @@ export function ReportVerificationWorkflow({
   const [reports, setReports] = useState(() => [...demoReports, ...reportSeed.filter(seed => !demoReports.some(item => item.accession === seed.accession))]);
   const [activeTab, setActiveTab] = useState('Pending Verify');
   const [selectedId, setSelectedId] = useState('ACC-1042');
-  const [previewOpen, setPreviewOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [selectedBatch, setSelectedBatch] = useState([]);
   const [dialog, setDialog] = useState(null);
@@ -22,37 +20,8 @@ export function ReportVerificationWorkflow({
   const [notifyMethod, setNotifyMethod] = useState('Phone');
   const [releaseMethod, setReleaseMethod] = useState('PDF');
   const [changeLog, setChangeLog] = useState(false);
-  const [queuePage, setQueuePage] = useState(1);
-  const queuePageSize = 8;
   const visible = useMemo(() => reports.filter(item => item.status === activeTab && `${item.accession} ${item.patient} ${item.department}`.toLowerCase().includes(query.toLowerCase())), [reports, activeTab, query]);
-  const queueTotalPages = Math.max(1, Math.ceil(visible.length / queuePageSize));
-  const pagedVisible = visible.slice((queuePage - 1) * queuePageSize, queuePage * queuePageSize);
-  const queueRangeStart = visible.length ? (queuePage - 1) * queuePageSize + 1 : 0;
-  const queueRangeEnd = Math.min(queuePage * queuePageSize, visible.length);
-  useEffect(() => {
-    setQueuePage(1);
-  }, [query, activeTab]);
-  useEffect(() => {
-    setQueuePage(current => Math.min(current, queueTotalPages));
-  }, [queueTotalPages]);
   const report = reports.find(item => item.accession === selectedId && item.status === activeTab) || visible[0];
-  const previewData = report ? {
-    accession: report.accession,
-    patient: report.patient,
-    ageSex: report.ageSex,
-    department: report.department,
-    test: report.results.map(row => row.name).join(', '),
-    collected: report.collected,
-    sample: 'Laboratory specimen',
-    referredBy: report.referredBy || 'Dr. K. Rao',
-    status: report.status,
-    priority: report.priority,
-    results: report.results.map(row => ({
-      ...row,
-      method: 'Reviewed laboratory result'
-    })),
-    version: report.version
-  } : null;
   const selectTab = tab => {
     setActiveTab(tab);
     setSelectedBatch([]);
@@ -108,42 +77,30 @@ export function ReportVerificationWorkflow({
     verify(selectedBatch.length ? selectedBatch : [selectedId]);
     setSignPassword('');
   };
-  if (previewOpen && previewData) return <LaboratoryReportPreview data={previewData} backLabel="Back to Reports" onBack={() => setPreviewOpen(false)} />;
   return <section className="report-workspace" aria-label="Report verification">
     <div className="report-heading"><div><div className="sample-page-eyebrow">PATHOLOGY WORKFLOW <i /> REVIEW & RELEASE</div><h2 style={{
           fontSize: '18px'
         }}>Report &amp; Verification</h2><p>Review results, apply an electronic signature, and release verified reports.</p></div></div>
-    <div className="report-panel"><nav className="report-tabs" aria-label="Report status">{tabs.map(tab => <button key={tab} className={activeTab === tab ? 'active' : ''} onClick={() => selectTab(tab)}>{tab}<span>{reports.filter(item => item.status === tab).length}</span></button>)}</nav><div className="report-body"><aside className="report-queue"><label className="report-search"><Search size={14} /><input aria-label="Search reports" placeholder="Search accession or patient" value={query} onChange={event => setQuery(event.target.value)} /></label><div className="report-queue-tools"><span>{activeTab.toUpperCase()}</span><button onClick={() => setQuery('')}>Clear</button></div>{pagedVisible.map(item => <button key={item.accession} className={`report-queue-item ${report?.accession === item.accession ? 'selected' : ''}`} onClick={() => {
+    <div className="report-panel"><nav className="report-tabs" aria-label="Report status">{tabs.map(tab => <button key={tab} className={activeTab === tab ? 'active' : ''} onClick={() => selectTab(tab)}>{tab}<span>{reports.filter(item => item.status === tab).length}</span></button>)}</nav><div className="report-body"><aside className="report-queue"><label className="report-search"><Search size={14} /><input aria-label="Search reports" placeholder="Search accession or patient" value={query} onChange={event => setQuery(event.target.value)} /></label><div className="report-queue-tools"><span>{activeTab.toUpperCase()}</span><button onClick={() => setQuery('')}>Clear</button></div>{visible.map(item => <button key={item.accession} className={`report-queue-item ${report?.accession === item.accession ? 'selected' : ''}`} onClick={() => {
             setSelectedId(item.accession);
             setChangeLog(item.status === 'Amended');
           }}><span className="report-select-mark" onClick={event => {
               event.stopPropagation();
               setSelectedBatch(current => current.includes(item.accession) ? current.filter(id => id !== item.accession) : [...current, item.accession]);
-            }} role="checkbox" aria-checked={selectedBatch.includes(item.accession)} tabIndex={0} aria-label={`Select ${item.accession}`}>{selectedBatch.includes(item.accession) && <Check size={12} />}</span><span className="report-queue-main"><span><strong>{item.accession}</strong><i className={`report-priority ${item.priority.toLowerCase()}`}>{item.priority}</i></span><b>{item.patient}</b><small>{item.department} · {item.collected}</small></span>{item.critical && <AlertTriangle size={15} className="report-critical-icon" />}</button>)}{visible.length === 0 && <p className="report-empty">No reports in this queue.</p>}
-        <div className="report-queue-footer">
-          <span>{queueRangeStart}–{queueRangeEnd} of {visible.length}{visible.length > queuePageSize && <> · {queuePage}/{queueTotalPages}</>}</span>
-          {visible.length > queuePageSize && <nav className="report-pagination" aria-label="Report queue pagination">
-            <button type="button" aria-label="Previous report page" disabled={queuePage === 1} onClick={() => setQueuePage(current => Math.max(1, current - 1))}><ChevronLeft size={12} /></button>
-            {Array.from({ length: queueTotalPages }, (_, index) => index + 1).map(pageNumber => <button type="button" key={pageNumber} aria-label={`Report page ${pageNumber}`} aria-current={queuePage === pageNumber ? 'page' : undefined} onClick={() => setQueuePage(pageNumber)}>{pageNumber}</button>)}
-            <button type="button" aria-label="Next report page" disabled={queuePage === queueTotalPages} onClick={() => setQueuePage(current => Math.min(queueTotalPages, current + 1))}><ChevronRight size={12} /></button>
-          </nav>}
-        </div>
-        {activeTab === 'Pending Verify' && <button className={`report-batch-action ${selectedBatch.length ? 'selected' : ''}`} disabled={!selectedBatch.length} onClick={() => setDialog('sign')}><CheckCheck size={14} />Sign selected ({selectedBatch.length})</button>}</aside>
+            }} role="checkbox" aria-checked={selectedBatch.includes(item.accession)} tabIndex={0} aria-label={`Select ${item.accession}`}>{selectedBatch.includes(item.accession) && <Check size={12} />}</span><span className="report-queue-main"><span><strong>{item.accession}</strong><i className={`report-priority ${item.priority.toLowerCase()}`}>{item.priority}</i></span><b>{item.patient}</b><small>{item.department} · {item.collected}</small></span>{item.critical && <AlertTriangle size={15} className="report-critical-icon" />}</button>)}{visible.length === 0 && <p className="report-empty">No reports in this queue.</p>}{activeTab === 'Pending Verify' && <button className="report-batch-action" disabled={!selectedBatch.length} onClick={() => setDialog('sign')}><CheckCheck size={14} />Sign selected ({selectedBatch.length})</button>}</aside>
       {report ? <article className="report-preview"><div className="report-preview-top"><div><span className="report-doc-label"><FileText size={14} /> FINAL LABORATORY REPORT</span><h3>ClarityLab Diagnostics</h3><p>Central Laboratory · 24-hour diagnostic services</p></div><span className={`report-status-pill ${report.status.toLowerCase().replaceAll(' ', '-')}`}>{report.status}</span></div><div className="report-patient-info"><div><small>PATIENT</small><strong>{report.patient} · {report.ageSex}</strong></div><div><small>ACCESSION NO</small><strong>{report.accession}</strong></div><div><small>COLLECTED</small><strong>Today, {report.collected}</strong></div><div><small>REF DOCTOR</small><strong>{report.referredBy || 'Dr. K. Rao'}</strong></div></div><div className="report-results"><table><thead><tr><th>TEST</th><th style={{
                     textAlign: 'center'
                   }}>RESULT</th><th style={{
                     textAlign: 'right'
                   }}>UNIT</th><th style={{
                     textAlign: 'center'
-                  }}>REFERENCE</th><th style={{
-                    textAlign: 'right'
-                  }}>METHOD</th></tr></thead><tbody>{report.results.map(row => <tr key={row.name}><td>{row.name}</td><td style={{
+                  }}>REFERENCE</th><th className="report-method-column">METHOD</th></tr></thead><tbody>{report.results.map(row => <tr key={row.name}><td>{row.name}</td><td style={{
                     textAlign: 'center'
-                  }}><div className="report-result-cell"><strong className={row.flag === 'Normal' ? '' : 'report-result-abnormal'}>{row.value}</strong><small className={`report-result-flag ${row.flag.toLowerCase()}`}>{row.flag}</small></div></td><td style={{
+                  }}><span className="report-result-value"><strong className={row.flag === 'Normal' ? '' : 'report-result-abnormal'}>{row.value}</strong><small className={`report-result-flag ${row.flag.toLowerCase()}`}>{row.flag}</small></span></td><td style={{
                     textAlign: 'right'
                   }}>{row.unit}</td><td style={{
                     textAlign: 'center'
-                  }}>{row.range}</td><td /></tr>)}</tbody></table></div>{changeLog && <div className="report-change-log"><strong>Amendment change log · {report.version || 'v1 → v2'}</strong><p>Corrected result after analyzer review. Updated by P. Nair · Oct 21, 2025 at 10:14 AM.</p><p><b>Previous:</b> 9.8 g/dL &nbsp; <b>Current:</b> {report.results[0]?.value} g/dL</p></div>}<div className="report-interpretation"><small>INTERPRETATION</small><p>{report.critical ? 'Mild leukocytosis. Correlate clinically; critical callback documentation required before release.' : 'Results reviewed against patient-specific reference intervals. Correlate clinically.'}</p></div><div className="report-signature"><span>Electronically verified by</span><strong>{report.status === 'Pending Verify' ? 'Pending signature' : 'Dr. Priya Menon, Pathologist'}</strong><small>Medical license · Signed with secure e-signature</small></div><div className="report-preview-footer"><span><ShieldCheck size={14} />Audit trail enabled</span><div><button className="button button-secondary" onClick={() => {
+                  }}>{row.range}</td><td className="report-method-column" /></tr>)}</tbody></table></div>{changeLog && <div className="report-change-log"><strong>Amendment change log · {report.version || 'v1 → v2'}</strong><p>Corrected result after analyzer review. Updated by P. Nair · Oct 21, 2025 at 10:14 AM.</p><p><b>Previous:</b> 9.8 g/dL &nbsp; <b>Current:</b> {report.results[0]?.value} g/dL</p></div>}<div className="report-interpretation"><small>INTERPRETATION</small><p>{report.critical ? 'Mild leukocytosis. Correlate clinically; critical callback documentation required before release.' : 'Results reviewed against patient-specific reference intervals. Correlate clinically.'}</p></div><div className="report-signature"><span>Electronically verified by</span><strong>{report.status === 'Pending Verify' ? 'Pending signature' : 'Dr. Priya Menon, Pathologist'}</strong><small>Medical license · Signed with secure e-signature</small></div><div className="report-preview-footer"><span><ShieldCheck size={14} />Audit trail enabled</span><div><button className="button button-secondary" onClick={() => {
                 setReleaseMethod('Email');
                 setDialog('release');
               }}><Mail size={14} />Email</button><button className="button button-secondary" onClick={() => window.print()}><Printer size={14} />Print</button><button className="button button-secondary" onClick={() => {

@@ -1,4 +1,6 @@
 .billing-page {
+  width: 100%;
+  min-width: 0;
   max-width: 1400px;
   margin: 0 auto;
   color: #1f332c;
@@ -569,8 +571,11 @@
 
 /* Tables */
 .billing-table-wrap {
+  width: 100%;
+  min-width: 0;
   max-width: 100%;
   overflow-x: auto;
+  overscroll-behavior-x: contain;
 }
 
 .department-pagination {
@@ -1682,6 +1687,36 @@
   .billing-page-heading {
     flex-direction: column;
     align-items: flex-start;
+  }
+
+  .billing-records-table {
+    min-width: 0;
+    table-layout: fixed;
+  }
+
+  .billing-records-table th,
+  .billing-records-table td {
+    padding-right: 6px;
+    padding-left: 6px;
+  }
+
+  .billing-records-table th:nth-child(3),
+  .billing-records-table td:nth-child(3),
+  .billing-records-table th:nth-child(4),
+  .billing-records-table td:nth-child(4),
+  .billing-records-table th:nth-child(5),
+  .billing-records-table td:nth-child(5) {
+    display: none;
+  }
+
+  .billing-records-table td:nth-child(7) {
+    overflow-wrap: anywhere;
+  }
+
+  .department-pagination {
+    min-width: 0;
+    flex-wrap: wrap;
+    padding: 10px 12px;
   }
 
   .billing-page-actions,

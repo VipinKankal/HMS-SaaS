@@ -144,6 +144,21 @@ function amountFromBill(bill, field) {
   return amount;
 }
 
+function billPaymentStatus(bill) {
+  const paid = Number(bill.paidAmount) || 0;
+  const outstanding = Number.isFinite(Number(bill.outstandingAmount))
+    ? Number(bill.outstandingAmount)
+    : Math.max(0, (Number(bill.grandTotal) || 0) - paid);
+  return outstanding <= 0 ? 'PAID' : paid > 0 ? 'PARTIAL' : 'DUE';
+}
+
+function paymentStatusForBills(bills) {
+  if (bills.length === 0) return 'PENDING';
+  const statuses = bills.map(billPaymentStatus);
+  if (statuses.some((status) => status === 'PARTIAL')) return 'PARTIAL';
+  return statuses.includes('DUE') ? 'DUE' : 'PAID';
+}
+
 export default function PatientServiceBookingModal({ open, type, onClose, onBooked, onToast }) {
   const [activeType, setActiveType] = useState(type || 'LAB');
   const isActiveLab = activeType === 'LAB';
@@ -182,6 +197,7 @@ export default function PatientServiceBookingModal({ open, type, onClose, onBook
   const [amountReceived, setAmountReceived] = useState('');
   const [amountEdited, setAmountEdited] = useState(false);
   const [invoiceSummary, setInvoiceSummary] = useState(null);
+  const [receiptDetails, setReceiptDetails] = useState(null);
   const [loading, setLoading] = useState(false);
   const [searching, setSearching] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -277,6 +293,7 @@ export default function PatientServiceBookingModal({ open, type, onClose, onBook
     setLoading(true);
     setError('');
     setSuccess('');
+    setReceiptDetails(null);
     setCatalogError('');
     setAdmissionError('');
     setFinished(false);
@@ -641,6 +658,7 @@ export default function PatientServiceBookingModal({ open, type, onClose, onBook
     let collectedThisAttempt = 0;
     let bookingDueForAttempt = 0;
     let receiptUnavailable = false;
+    const paymentReceiptNumbers = [];
     try {
       let baselineTotals = {};
       if (paymentChoice === 'PAY_NOW' && total > 0) {
@@ -835,7 +853,9 @@ export default function PatientServiceBookingModal({ open, type, onClose, onBook
             }
             collectedThisAttempt += Number(payment.amount ?? amount);
             try {
-              await fetchPatientReceiptByPayment(payment.id);
+              const receipt = await fetchPatientReceiptByPayment(payment.id);
+              if (receipt?.receiptNumber) paymentReceiptNumbers.push(receipt.receiptNumber);
+              else receiptUnavailable = true;
             } catch {
               receiptUnavailable = true;
             }
@@ -861,6 +881,13 @@ export default function PatientServiceBookingModal({ open, type, onClose, onBook
         amountReceived: collectedThisAttempt,
         outstandingAmount: available,
         bookingDue: Math.min(bookingDue, available + collectedThisAttempt),
+      });
+      setReceiptDetails({
+        tokenNumbers: created.map((order) => order.tokenNumber || order.orderNumber || order.accessionNumber)
+          .filter(Boolean),
+        invoiceReferences: targetBills.map((bill) => bill.billNumber).filter(Boolean),
+        paymentReceiptNumbers,
+        paymentStatus: paymentStatusForBills(targetBills),
       });
       await onBooked?.({ type: activeType, patient, orders: created, billIds: linkedBillIds });
 
@@ -992,6 +1019,30 @@ export default function PatientServiceBookingModal({ open, type, onClose, onBook
             </Alert>
           )}
           {success && <Alert severity="success">{success}</Alert>}
+          {receiptDetails && (
+            <section className="service-booking-receipt" aria-label="Booking receipt">
+              <h3>Booking receipt</h3>
+              <p>
+                Token number{receiptDetails.tokenNumbers.length === 1 ? '' : 's'}:{' '}
+                <strong>{receiptDetails.tokenNumbers.join(', ') || '—'}</strong>
+              </p>
+              <p>
+                Invoice reference{receiptDetails.invoiceReferences.length === 1 ? '' : 's'}:{' '}
+                <strong>{receiptDetails.invoiceReferences.join(', ') || '—'}</strong>
+              </p>
+              <p>
+                Payment status:{' '}
+                <strong>{receiptDetails.paymentStatus}</strong>
+              </p>
+              {receiptDetails.paymentReceiptNumbers.length > 0 && (
+                <p>
+                  Payment receipt reference{receiptDetails.paymentReceiptNumbers.length === 1 ? '' : 's'}:{' '}
+                  <strong>{receiptDetails.paymentReceiptNumbers.join(', ')}</strong>
+                </p>
+              )}
+              {isActiveLab && <p>Present this token at the laboratory sample collection desk.</p>}
+            </section>
+          )}
           {orders.length > 0 && (
             <p className="service-booking-muted">
               Order reference{orders.length === 1 ? '' : 's'}:{' '}

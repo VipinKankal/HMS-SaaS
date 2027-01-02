@@ -1,11 +1,12 @@
 import '../styles/BillingPayments.css';
 
 import { useMemo, useState, useEffect, useCallback } from 'react';
-import { X, Eye, Clock3, ScanLine, CheckCircle2, FlaskConical, ClipboardList } from 'lucide-react';
+import { X, Eye, Clock3, Printer, ScanLine, CheckCircle2, FlaskConical, ClipboardList } from 'lucide-react';
 
 import { fetchBillingRecords } from '../services/billingApi';
 import { fetchPatientDirectory } from '../../patients/services/patientApi';
 import PatientServiceBookingModal from '../components/PatientServiceBookingModal';
+import LabWorkflowTimeline from '../../../../../components/laboratory/LabWorkflowTimeline';
 import { getSessionManager, hasSessionPermission } from '../../../../../services/sessionManager';
 
 const DEPARTMENT_BILLING_PAGE_SIZE = 10;
@@ -16,6 +17,15 @@ const money = (value) =>
     currency: 'INR',
     maximumFractionDigits: 2,
   }).format(Number(value) || 0);
+
+function billPaymentStatus(record) {
+  if (String(record.status || '').toUpperCase() === 'CANCELLED') return 'CANCELLED';
+  const paid = Number(record.paidAmount) || 0;
+  const due = Number.isFinite(Number(record.outstandingAmount))
+    ? Number(record.outstandingAmount)
+    : Math.max(0, (Number(record.grandTotal) || 0) - paid);
+  return due <= 0 ? 'PAID' : paid > 0 ? 'PARTIAL' : 'DUE';
+}
 
 function patientName(patient) {
   return (
@@ -29,6 +39,7 @@ export default function DepartmentBillingPage({ type, onToast }) {
   const canViewLabReports = hasSessionPermission('RECEPTIONIST', 'LAB_RESULT_VIEW');
   const canViewRadiologyStudies = hasSessionPermission('RECEPTIONIST', 'PACS_VIEW');
   const canViewRadiologyReports = hasSessionPermission('RECEPTIONIST', 'RADIOLOGY_REPORT_VIEW');
+  const canPrintLabReports = isLab && hasSessionPermission('RECEPTIONIST', 'LAB_REPORT_PRINT');
   const canViewReports = isLab
     ? canViewLabReports
     : canViewRadiologyStudies && canViewRadiologyReports;
@@ -90,7 +101,7 @@ export default function DepartmentBillingPage({ type, onToast }) {
             if (order.patientBillId) {
               bookingMap.set(
                 order.patientBillId,
-                isLab ? order.orderNumber : order.accessionNumber
+                isLab ? order.tokenNumber || order.orderNumber : order.accessionNumber
               );
               bookingRecordMap.set(order.patientBillId, order);
             }
@@ -98,24 +109,17 @@ export default function DepartmentBillingPage({ type, onToast }) {
         }
       }
       const statuses = new Map();
-      if (!canViewReports) {
+      if (isLab) {
+        bookingRecordMap.forEach((booking, billId) => {
+          statuses.set(billId, booking.workflowStatus || booking.status || 'BOOKED');
+        });
+      } else if (!canViewReports) {
         bookingRecordMap.forEach((_, billId) => statuses.set(billId, 'Unavailable'));
       }
       await Promise.all(
-        (canViewReports ? [...bookingRecordMap.entries()] : []).map(async ([billId, booking]) => {
+        (!isLab && canViewReports ? [...bookingRecordMap.entries()] : []).map(async ([billId, booking]) => {
           try {
             const sessionManager = getSessionManager('RECEPTIONIST');
-            if (isLab) {
-              const response = await sessionManager.apiFetch(
-                `/api/v1/lab-reports/order/${encodeURIComponent(booking.id)}`,
-                { signal }
-              );
-              const body = await response.json().catch(() => null);
-              const report = body?.data ?? body;
-              statuses.set(billId, response.ok && report?.status ? report.status : 'Pending');
-              return;
-            }
-
             const studiesResponse = await sessionManager.apiFetch(
               `/api/v1/radiology/studies?orderId=${encodeURIComponent(booking.id)}&page=0&size=100`,
               { signal }
@@ -270,6 +274,41 @@ export default function DepartmentBillingPage({ type, onToast }) {
     }
   }
 
+  async function printLabReport(record) {
+    setViewError('');
+    const booking = bookingRecords.get(record.id);
+    if (!booking?.id) {
+      setViewError('This booking has no laboratory order linked to it.');
+      return;
+    }
+    if (!['FINALIZED', 'AMENDED'].includes(
+      String(booking.workflowStatus || '').toUpperCase()
+    )) {
+      setViewError('The lab report is pending finalization and cannot be printed yet.');
+      return;
+    }
+
+    try {
+      const sessionManager = getSessionManager('RECEPTIONIST');
+      const response = await sessionManager.apiFetch(
+        `/api/v1/lab-reports/order/${encodeURIComponent(booking.id)}/print`
+      );
+      const body = await response.json().catch(() => null);
+      if (!response.ok || body?.success === false) {
+        throw new Error(
+          body?.message || body?.error?.message || 'The finalized lab report could not be opened.'
+        );
+      }
+      const download = body?.data ?? body;
+      if (!download?.downloadUrl) throw new Error('The finalized report document is unavailable.');
+      window.open(download.downloadUrl, '_blank', 'noopener,noreferrer');
+    } catch (failure) {
+      setViewError(
+        failure instanceof Error ? failure.message : 'The finalized lab report could not be opened.'
+      );
+    }
+  }
+
   const departmentLabel = isLab ? 'Lab' : 'Radiology';
   const totalBookings = filteredRecords.length;
   const pendingReports = filteredRecords.filter((record) => {
@@ -278,7 +317,11 @@ export default function DepartmentBillingPage({ type, onToast }) {
       status === 'PENDING' ||
       status === 'GENERATED' ||
       status === 'IN_PROGRESS' ||
-      status === 'REQUESTED'
+      status === 'REQUESTED' ||
+      status === 'BOOKED' ||
+      status === 'SAMPLE_COLLECTED' ||
+      status === 'RESULT_ENTERED' ||
+      status === 'VERIFIED'
     );
   }).length;
   const finalizedReports = filteredRecords.filter((record) => {
@@ -414,18 +457,21 @@ export default function DepartmentBillingPage({ type, onToast }) {
               <table className="billing-records-table">
                 <thead>
                   <tr>
-                    <th>BOOKING ID</th>
+                    <th>{isLab ? 'TOKEN' : 'BOOKING ID'}</th>
                     <th>PATIENT</th>
                     <th>DEPARTMENT</th>
                     <th>DATE</th>
                     <th>AMOUNT</th>
-                    <th>REPORT STATUS</th>
-                    {canViewReports && <th><span className="billing-sr-only">Actions</span></th>}
+                    <th>PAYMENT</th>
+                    <th>{isLab ? 'LAB WORKFLOW' : 'REPORT STATUS'}</th>
+                    {(canViewReports || canPrintLabReports) && <th><span className="billing-sr-only">Actions</span></th>}
                   </tr>
                 </thead>
                 <tbody>
                   {visibleRecords.map((record) => {
                     const reportStatus = reportStatuses.get(record.id) || 'Pending';
+                    const paymentStatus = billPaymentStatus(record);
+                    const booking = bookingRecords.get(record.id);
                     return (
                       <tr key={record.id}>
                         <td>
@@ -439,23 +485,41 @@ export default function DepartmentBillingPage({ type, onToast }) {
                         <td>
                           <strong>{money(record.grandTotal)}</strong>
                         </td>
+                        <td>{paymentStatus}</td>
                         <td>
-                          <span className="billing-status">
-                            <i aria-hidden="true" />
-                            {reportStatus}
-                          </span>
+                          {isLab ? (
+                            <LabWorkflowTimeline status={booking?.workflowStatus || booking?.status} />
+                          ) : (
+                            <span className="billing-status">
+                              <i aria-hidden="true" />
+                              {reportStatus}
+                            </span>
+                          )}
                         </td>
-                        {canViewReports && (
+                        {(canViewReports || canPrintLabReports) && (
                           <td>
-                            <button
-                              type="button"
-                              className="billing-icon-action"
-                              onClick={() => openReport(record)}
-                              aria-label={`View report or image for ${bookingIds.get(record.id) || record.billNumber || 'booking'}`}
-                              title="View report or image"
-                            >
-                              <Eye aria-hidden="true" />
-                            </button>
+                            {canViewReports && (
+                              <button
+                                type="button"
+                                className="billing-icon-action"
+                                onClick={() => openReport(record)}
+                                aria-label={`View report or image for ${bookingIds.get(record.id) || record.billNumber || 'booking'}`}
+                                title="View report or image"
+                              >
+                                <Eye aria-hidden="true" />
+                              </button>
+                            )}
+                            {canPrintLabReports && (
+                              <button
+                                type="button"
+                                className="billing-icon-action"
+                                onClick={() => printLabReport(record)}
+                                aria-label={`Print finalized lab report for ${bookingIds.get(record.id) || record.billNumber || 'booking'}`}
+                                title="Print finalized lab report"
+                              >
+                                <Printer aria-hidden="true" />
+                              </button>
+                            )}
                           </td>
                         )}
                       </tr>
@@ -463,7 +527,7 @@ export default function DepartmentBillingPage({ type, onToast }) {
                   })}
                   {!filteredRecords.length && (
                     <tr>
-                      <td colSpan={canViewReports ? 7 : 6} className="billing-empty-cell">
+                      <td colSpan={7 + (canViewReports || canPrintLabReports ? 1 : 0)} className="billing-empty-cell">
                         No {isLab ? 'laboratory' : 'radiology'} invoices found.
                       </td>
                     </tr>

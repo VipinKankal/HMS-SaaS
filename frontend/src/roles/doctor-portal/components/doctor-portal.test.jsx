@@ -95,6 +95,7 @@ function renderPortal(path) {
     <MemoryRouter initialEntries={[path]}>
       <Routes>
         <Route path="/doctor/*" element={<DoctorPortal />} />
+        <Route path="/404" element={<h1>404 Not Found</h1>} />
       </Routes>
       <CurrentPath />
     </MemoryRouter>,
@@ -207,6 +208,19 @@ describe('DoctorPortal route state', () => {
   afterEach(() => {
     cleanup();
     vi.clearAllMocks();
+  });
+
+  it('keeps the bare doctor route on Dashboard', async () => {
+    renderPortal('/doctor');
+
+    expect(await screen.findByRole('heading', { name: 'Doctor Dashboard' })).toBeInTheDocument();
+  });
+
+  it('sends unknown doctor sections to the global 404 route', async () => {
+    renderPortal('/doctor/not-a-section');
+
+    expect(await screen.findByRole('heading', { name: '404 Not Found' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Current path')).toHaveTextContent('/404');
   });
 
   it('shows the authenticated doctor identity and logout action', async () => {

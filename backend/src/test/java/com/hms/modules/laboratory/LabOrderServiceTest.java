@@ -190,6 +190,9 @@ class LabOrderServiceTest {
         assertThat(response.status()).isEqualTo("ORDERED");
         assertThat(response.patientId()).isEqualTo(patientId);
         assertThat(response.orderedBy()).isEqualTo(orderedBy);
+        assertThat(response.orderedByDoctorName()).isEqualTo("Dr. Doctor Test");
+        assertThat(response.workflowStatus()).isEqualTo("BOOKED");
+        assertThat(response.tokenNumber()).isEqualTo("LAB-000001");
         assertThat(response.billingStatus()).isEqualTo("PENDING_BILLING");
         assertThat(response.displayedBookingAt()).isEqualTo(displayedBookingAt);
         verify(itemRepository).saveAll(anyList());
@@ -317,6 +320,46 @@ class LabOrderServiceTest {
         service.list(null, "ORDERED", 0, 20);
 
         verify(repository).search(isNull(), eq("ORDERED"), eq(branchId), any(Pageable.class));
+    }
+
+    @Test
+    void listAndGetRequireLabOrderOrResultViewPermission() {
+        doThrow(new com.hms.common.exception.AuthorizationException("ACCESS_DENIED", "Missing permission"))
+                .when(authorizationService).requireAnyPermission("LAB_ORDER_VIEW", "LAB_RESULT_VIEW");
+
+        assertThatThrownBy(() -> service.list(null, null, 0, 20))
+                .isInstanceOf(com.hms.common.exception.AuthorizationException.class);
+        assertThatThrownBy(() -> service.get(UUID.randomUUID()))
+                .isInstanceOf(com.hms.common.exception.AuthorizationException.class);
+
+        verify(repository, never()).search(any(), any(), any(), any());
+        verify(repository, never()).findById(any());
+    }
+
+    @Test
+    void doctorOrderResponseOmitsPricingFields() throws Exception {
+        UUID organizationId = UUID.randomUUID();
+        UUID branchId = UUID.randomUUID();
+        UUID orderId = UUID.randomUUID();
+        LabOrder order = new LabOrder();
+        order.setId(orderId);
+        order.setOrganizationId(organizationId);
+        order.setBranchId(branchId);
+        LabOrderItem item = new LabOrderItem();
+        item.setId(UUID.randomUUID());
+        item.setPriceSnapshot(new BigDecimal("125.00"));
+        item.setPricingVersionId(UUID.randomUUID());
+        when(repository.findById(orderId)).thenReturn(Optional.of(order));
+        when(itemRepository.findByLabOrderId(orderId)).thenReturn(List.of(item));
+        when(authorizationService.hasRole("DOCTOR")).thenReturn(true);
+        authenticateBranch(organizationId, branchId);
+
+        LabOrderResponse response = service.get(orderId);
+
+        assertThat(response.items().get(0).priceSnapshot()).isNull();
+        assertThat(response.items().get(0).pricingVersionId()).isNull();
+        String json = new com.fasterxml.jackson.databind.ObjectMapper().writeValueAsString(response);
+        assertThat(json).doesNotContain("priceSnapshot", "pricingVersionId");
     }
 
     @Test

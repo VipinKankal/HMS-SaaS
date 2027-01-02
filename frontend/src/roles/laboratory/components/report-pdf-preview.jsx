@@ -1,9 +1,6 @@
-import '../styles/pdf-template.css';
+ import { Printer, ArrowLeft } from 'lucide-react';
 
-import { Printer, ArrowLeft } from 'lucide-react';
-
-import LabReportDocument from './LabReportDocument';
-
+ 
 export function ReportPdfPreview() {
   const goBack = () => {
     if (window.history.length > 1) window.history.back();
@@ -19,6 +16,5 @@ export function ReportPdfPreview() {
           <Printer size={15} /> Save as PDF
         </button>
       </div>
-      <LabReportDocument />
-    </main>;
+     </main>;
 }

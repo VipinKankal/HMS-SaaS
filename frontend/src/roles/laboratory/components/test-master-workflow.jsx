@@ -1,185 +1,266 @@
-import { useMemo, useState, useEffect } from 'react';
-import { X, Plus, Check, Clock3, Search, ChevronDown, ChevronLeft, ShieldCheck, ChevronRight } from 'lucide-react';
+import '../styles/test-master.css';
+
+import { useRef, useMemo, useState, useEffect } from 'react';
+import { Eye, Clock3, Pencil, Search, AlertCircle, FilePenLine, LockKeyhole, ChevronDown, ShieldCheck, CheckCircle2, MoreVertical } from 'lucide-react';
 
 import { KftDemoWorkspace } from './kft-demo-workspace';
-import { initialTests, referenceAnalytes, initialSampleTypes } from '../services/testService';
+import { getInHouseTests, saveTestTemplate, getBranchTestPricing, getSavedTestTemplates } from '../services/testMasterService';
 
-export function TestMasterWorkflow({
-  onNotice,
-  onSaveResult,
-  onTestsChange
-}) {
-  const [tests, setTests] = useState(initialTests);
-  useEffect(() => {
-    onTestsChange?.(tests);
-  }, [tests, onTestsChange]);
-  const [sampleTypes, setSampleTypes] = useState(initialSampleTypes);
-  const [rangeRows, setRangeRows] = useState(referenceAnalytes);
+export function TestMasterWorkflow({ onNotice, onOpenResultEntry }) {
+  const [tests, setTests] = useState([]);
+  const [pricing, setPricing] = useState([]);
+  const [templates, setTemplates] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [pricingError, setPricingError] = useState('');
+  const [templateError, setTemplateError] = useState('');
+  const [retryCount, setRetryCount] = useState(0);
+  const [selectedTest, setSelectedTest] = useState(null);
+  const [previewTest, setPreviewTest] = useState(null);
+  const [openActionCode, setOpenActionCode] = useState(null);
+  const rowActionsRef = useRef(null);
   const [query, setQuery] = useState('');
   const [department, setDepartment] = useState('All departments');
   const [sampleType, setSampleType] = useState('All sample types');
   const [activeFilter, setActiveFilter] = useState('All tests');
-  const [page, setPage] = useState(1);
-  const pageSize = 8;
-  const [editing, setEditing] = useState(null);
-  const [tab, setTab] = useState('General');
-  const [menu, setMenu] = useState(null);
-  const [saved, setSaved] = useState(false);
-  const [sampleTypeError, setSampleTypeError] = useState('');
-  const [showKftDemo, setShowKftDemo] = useState(false);
-  const activeSampleTypes = sampleTypes.filter(item => item.active);
-  const inactiveSelectedSampleType = editing ? sampleTypes.find(item => item.name === editing.sampleChoice && !item.active) : undefined;
-  const visible = useMemo(() => tests.filter(item => {
-    const matchesQuery = `${item.code} ${item.name} ${item.department}`.toLowerCase().includes(query.toLowerCase());
-    const matchesSample = sampleType === 'All sample types' || (sampleType === 'Other' ? item.sampleIsCustom ?? !sampleTypes.some(type => type.name === item.sample && type.name !== 'Other') : item.sample === sampleType);
-    return matchesQuery && (department === 'All departments' || item.department === department) && matchesSample && (activeFilter === 'All tests' || (activeFilter === 'Active' ? item.active : !item.active));
-  }), [tests, sampleTypes, query, department, sampleType, activeFilter]);
-  const totalPages = Math.max(1, Math.ceil(visible.length / pageSize));
-  const pagedTests = visible.slice((page - 1) * pageSize, page * pageSize);
-  const rangeStart = visible.length ? (page - 1) * pageSize + 1 : 0;
-  const rangeEnd = Math.min(page * pageSize, visible.length);
+
   useEffect(() => {
-    setPage(1);
-  }, [query, department, sampleType, activeFilter]);
-  useEffect(() => {
-    setPage(current => Math.min(current, totalPages));
-  }, [totalPages]);
-  const startEdit = item => {
-    const isCustomSample = item ? item.sampleIsCustom ?? !sampleTypes.some(type => type.name === item.sample && type.name !== 'Other') : false;
-    setEditing(item ? {
-      ...item,
-      sampleChoice: isCustomSample ? 'Other' : item.sample,
-      customSampleType: isCustomSample ? item.sample : ''
-    } : {
-      code: '',
-      name: '',
-      department: 'Biochemistry',
-      sampleChoice: '',
-      customSampleType: '',
-      tat: '4h',
-      active: true,
-      method: '',
-      price: '',
-      version: 0
-    });
-    setSampleTypeError('');
-    setTab('General');
-    setSaved(false);
-  };
-  const save = () => {
-    if (!editing?.code.trim() || !editing.name.trim()) {
-      onNotice('Test code and name are required.');
-      return;
+    let cancelled = false;
+    setLoading(true);
+    setError('');
+    setPricingError('');
+    try {
+      setTemplates(getSavedTestTemplates());
+      setTemplateError('');
+    } catch (loadError) {
+      setTemplateError(loadError instanceof Error ? loadError.message : 'Unexpected error loading saved templates.');
     }
-    if (!editing.sampleChoice) {
-      setSampleTypeError('Select a sample type.');
-      onNotice('Sample type is required.');
-      return;
-    }
-    const sample = editing.sampleChoice === 'Other' ? editing.customSampleType.trim() : editing.sampleChoice;
-    if (!sample) {
-      setSampleTypeError('Enter a custom sample type.');
-      onNotice('Custom sample type is required.');
-      return;
-    }
-    const {
-      sampleChoice,
-      customSampleType,
-      ...testFields
-    } = editing;
-    const next = {
-      ...testFields,
-      sample,
-      sampleIsCustom: sampleChoice === 'Other',
-      version: (tests.find(item => item.code === editing.code)?.version || 0) + 1
+    getInHouseTests()
+      .then(records => {
+        if (!cancelled) setTests(records);
+        return getBranchTestPricing(records)
+          .then(prices => {
+            if (!cancelled) setPricing(prices);
+          })
+          .catch(loadError => {
+            if (!cancelled) {
+              setPricing([]);
+              setPricingError(loadError instanceof Error
+                ? loadError.message
+                : 'Unexpected error loading laboratory pricing.');
+            }
+          });
+      })
+      .catch(loadError => {
+        if (!cancelled) {
+          setTests([]);
+          setError(loadError instanceof Error ? loadError.message : 'Unexpected error loading in-house tests.');
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
     };
-    setTests(current => current.some(item => item.code === next.code) ? current.map(item => item.code === next.code ? next : item) : [next, ...current]);
-    setPage(1);
-    setSaved(true);
-    setSampleTypeError('');
-    onNotice(`${next.code} saved as version ${next.version}, effective today.`);
-    setEditing(null);
+  }, [retryCount]);
+
+  useEffect(() => {
+    if (!openActionCode) return undefined;
+    rowActionsRef.current?.querySelector('[role="menuitem"]:not(:disabled)')?.focus();
+    const closeOutside = event => {
+      if (!rowActionsRef.current?.contains(event.target)) setOpenActionCode(null);
+    };
+    const closeOnEscape = event => {
+      if (event.key === 'Escape') {
+        rowActionsRef.current?.querySelector('[aria-haspopup="menu"]')?.focus();
+        setOpenActionCode(null);
+      }
+    };
+    document.addEventListener('pointerdown', closeOutside);
+    document.addEventListener('keydown', closeOnEscape);
+    return () => {
+      document.removeEventListener('pointerdown', closeOutside);
+      document.removeEventListener('keydown', closeOnEscape);
+    };
+  }, [openActionCode]);
+
+  const departments = useMemo(
+    () => [...new Set(tests.map(test => test.department).filter(value => value && value !== '—'))].sort(),
+    [tests],
+  );
+  const sampleTypes = useMemo(
+    () => [...new Set(tests.map(test => test.sample).filter(value => value && value !== '—'))].sort(),
+    [tests],
+  );
+  const visible = useMemo(() => tests.filter(test => {
+    const matchesQuery = `${test.code} ${test.name} ${test.department}`.toLowerCase().includes(query.toLowerCase());
+    const matchesDepartment = department === 'All departments' || test.department === department;
+    const matchesSample = sampleType === 'All sample types' || test.sample === sampleType;
+    const matchesStatus = activeFilter === 'All tests' || (activeFilter === 'Active' ? test.active : !test.active);
+    return matchesQuery && matchesDepartment && matchesSample && matchesStatus;
+  }), [tests, query, department, sampleType, activeFilter]);
+  const pricingByTest = useMemo(() => new Map(pricing.flatMap(record => [
+    ...(record.code ? [[`code:${record.code}`, record]] : []),
+    ...(record.testId ? [[`id:${record.testId}`, record]] : []),
+  ])), [pricing]);
+  const templatesByTestId = useMemo(() => new Map(templates.map(template => [template.testId, template])), [templates]);
+  const priceForTest = test => pricingByTest.get(`id:${test.id}`) || pricingByTest.get(`code:${test.code}`);
+  const formatPrice = price => price == null
+    ? 'Not set'
+    : new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 2, minimumFractionDigits: 0 }).format(price);
+  const saveTemplate = template => {
+    if (!selectedTest?.id) throw new Error('Select a test before saving its result template.');
+    const saved = saveTestTemplate(selectedTest.id, template);
+    setTemplates(current => [...current.filter(item => item.testId !== saved.testId), saved]);
+    setSelectedTest(current => current ? { ...current, template: saved } : current);
+    setTemplateError('');
+    return saved;
   };
-  const toggleActive = item => setTests(current => current.map(row => row.code === item.code ? {
-    ...row,
-    active: !row.active,
-    version: row.version + 1
-  } : row));
+
   return <section className="master-workspace" aria-label="Test master">
-    <div className="master-heading"><div><div className="sample-page-eyebrow">LAB CONFIGURATION <i /> TEST CATALOG</div><h2 style={{
-          fontSize: '18px'
-        }}>Test Master</h2><p>Configure tests, reference ranges, panels, and instrument mappings.</p></div><div className="heading-actions"><button className="button button-primary" onClick={() => setShowKftDemo(true)}><Plus size={15} />New Test</button></div></div>
-    <div className="panel master-panel"><div className="master-toolbar"><label className="master-search"><Search size={15} /><input aria-label="Search tests" placeholder="Search by code or test name" value={query} onChange={event => setQuery(event.target.value)} /></label><label className="master-select"><select aria-label="Department" value={department} onChange={event => setDepartment(event.target.value)}><option>All departments</option><option>Hematology</option><option>Biochemistry</option><option>Immunology</option></select><ChevronDown size={13} /></label><label className="master-select"><span className="sr-only">Sample type</span><select value={sampleType} onChange={event => setSampleType(event.target.value)}><option>All sample types</option>{activeSampleTypes.map(item => <option key={item.name} value={item.name}>{item.name}</option>)}</select><ChevronDown size={13} /></label><label className="master-select"><span className="sr-only">Status</span><select value={activeFilter} onChange={event => setActiveFilter(event.target.value)}><option>All tests</option><option>Active</option><option>Inactive</option></select><ChevronDown size={13} /></label></div>
-      <div className="master-table-scroll"><table className="master-table"><thead><tr><th>CODE</th><th>TEST NAME</th><th>DEPARTMENT</th><th>SAMPLE</th><th>TAT</th><th>ACTIVE</th><th>VERSION</th><th className="master-actions-heading">ACTIONS</th></tr></thead><tbody>{pagedTests.map(item => <tr key={item.code}><td><button className="master-code" onClick={() => item.code === 'KFT001' || item.name === 'Kidney Function Test' ? setShowKftDemo(true) : startEdit(item)}>{item.code}</button></td><td><strong>{item.name}</strong><small>{item.method || 'Method not set'} · ₹{item.price || '—'}</small></td><td>{item.department}</td><td><span className="master-sample">{item.sample}</span></td><td><span className="master-tat"><Clock3 size={12} />{item.tat}</span></td><td><button className={`master-active ${item.active ? 'is-active' : ''}`} aria-label={`${item.active ? 'Deactivate' : 'Activate'} ${item.code}`} onClick={() => toggleActive(item)}><i /></button></td><td><span className="master-version">v{item.version}</span></td><td className="master-menu-cell"><button className="master-more" aria-label={`More options for ${item.code}`} onClick={() => setMenu(menu === item.code ? null : item.code)}>•••</button>{menu === item.code && <div className="master-row-menu"><button onClick={() => {
-                    item.code === 'KFT001' || item.name === 'Kidney Function Test' ? setShowKftDemo(true) : startEdit(item);
-                    setMenu(null);
-                  }}>Edit test</button><button onClick={() => {
-                    onNotice(`${item.code} version history: v1–v${item.version}.`);
-                    setMenu(null);
-                  }}>Version history</button><button onClick={() => {
-                    toggleActive(item);
-                    setMenu(null);
-                  }}>{item.active ? 'Deactivate' : 'Activate'}</button></div>}</td></tr>)}</tbody></table>{visible.length === 0 && <div className="master-empty">No tests match these filters.</div>}</div><div className="master-footer master-table-footer"><span>Showing {rangeStart}–{rangeEnd} of {visible.length} tests{visible.length > pageSize && <> · Page {page} of {totalPages}</>}</span>{visible.length > pageSize && <nav className="master-pagination" aria-label="Test master pagination"><button type="button" disabled={page === 1} onClick={() => setPage(current => Math.max(1, current - 1))}><ChevronLeft size={13} />Prev</button>{Array.from({ length: totalPages }, (_, index) => index + 1).map(pageNumber => <button type="button" key={pageNumber} aria-label={`Page ${pageNumber}`} aria-current={page === pageNumber ? 'page' : undefined} onClick={() => setPage(pageNumber)}>{pageNumber}</button>)}<button type="button" disabled={page === totalPages} onClick={() => setPage(current => Math.min(totalPages, current + 1))}>Next<ChevronRight size={13} /></button></nav>}<span className="master-footer-note"><ShieldCheck size={13} />Versioned changes preserve historical result ranges</span></div></div>
-    {editing && <div className="master-overlay" role="presentation" onMouseDown={event => {
-      if (event.target === event.currentTarget) setEditing(null);
-    }}><section className="master-editor" role="dialog" aria-modal="true" aria-labelledby="master-editor-title"><header className="master-editor-header"><div><span className="master-editor-kicker">TEST CONFIGURATION · {editing.version ? `VERSION ${editing.version + 1}` : 'NEW TEST'}</span><h3 id="master-editor-title">{editing.code ? `Edit ${editing.name}` : 'Create test'}</h3></div><button aria-label="Close editor" className="master-close" onClick={() => setEditing(null)}><X size={18} /></button></header><nav className="master-editor-tabs" aria-label="Test settings">{['General', 'Analytes & Ranges', 'Panels', 'QC', 'Instruments'].map(name => <button key={name} className={tab === name ? 'selected' : ''} onClick={() => setTab(name)}>{name}</button>)}</nav><div className="master-editor-body">{tab === 'General' ? <div className="master-fields"><label>Test name<input value={editing.name} onChange={event => setEditing({
-                ...editing,
-                name: event.target.value
-              })} placeholder="e.g. Complete Blood Count" /></label><label>Test code<input value={editing.code} onChange={event => setEditing({
-                ...editing,
-                code: event.target.value.toUpperCase()
-              })} placeholder="e.g. CBC" /></label><label>Department<select value={editing.department} onChange={event => setEditing({
-                ...editing,
-                department: event.target.value
-              })}><option>Hematology</option><option>Biochemistry</option><option>Immunology</option><option>Microbiology</option></select></label><label>Sample type<select required value={editing.sampleChoice} aria-invalid={sampleTypeError ? true : undefined} aria-describedby={sampleTypeError ? 'sample-type-error' : undefined} onChange={event => {
-                setEditing({
-                  ...editing,
-                  sampleChoice: event.target.value,
-                  customSampleType: event.target.value === 'Other' ? editing.customSampleType : ''
-                });
-                setSampleTypeError('');
-              }}><option value="" disabled>Select sample type</option>{activeSampleTypes.map(item => <option key={item.name} value={item.name}>{item.name}</option>)}{inactiveSelectedSampleType && <option value={inactiveSelectedSampleType.name} disabled>{inactiveSelectedSampleType.name} (inactive · existing assignment)</option>}</select></label>{editing.sampleChoice === 'Other' && <label>Custom sample type<input required value={editing.customSampleType} aria-invalid={sampleTypeError ? true : undefined} aria-describedby={sampleTypeError ? 'sample-type-error' : undefined} onChange={event => {
-                setEditing({
-                  ...editing,
-                  customSampleType: event.target.value
-                });
-                setSampleTypeError('');
-              }} placeholder="Enter sample type" /></label>}{sampleTypeError && <p className="master-helper" id="sample-type-error" role="alert">{sampleTypeError}</p>}<label>Turnaround time<input value={editing.tat} onChange={event => setEditing({
-                ...editing,
-                tat: event.target.value
-              })} /></label><label>Method<input value={editing.method} onChange={event => setEditing({
-                ...editing,
-                method: event.target.value
-              })} /></label><label>Price (₹)<input value={editing.price} onChange={event => setEditing({
-                ...editing,
-                price: event.target.value
-              })} /></label><label className="master-switch-label">Active<input type="checkbox" checked={editing.active} onChange={event => setEditing({
-                ...editing,
-                active: event.target.checked
-              })} /><span className="master-switch" /></label><p className="master-version-note"><ShieldCheck size={15} />Saving creates a new effective version. Existing reports keep their original ranges.</p></div> : tab === 'Analytes & Ranges' ? <div className="master-referenceAnalytes"><div className="master-section-title"><div><strong>Reference ranges & critical limits</strong><small>Ranges are matched by age band and sex.</small></div><button className="button button-secondary" onClick={() => setRangeRows(current => [...current, {
-                name: 'New analyte',
-                unit: '',
-                low: '',
-                high: '',
-                sex: 'All',
-                critical: ''
-              }])}><Plus size={14} />Add Analyte</button></div><div className="master-range-table"><div className="master-range-head"><span>ANALYTE</span><span>UNIT</span><span>LOW</span><span>HIGH</span><span>AGE BAND</span><span>SEX</span><span>CRITICAL</span></div>{rangeRows.map((row, index) => <div className="master-range-row" key={`${row.name}-${row.sex}-${index}`}><input aria-label={`Analyte name ${index + 1}`} value={row.name} onChange={event => setRangeRows(current => current.map((item, itemIndex) => itemIndex === index ? {
-                  ...item,
-                  name: event.target.value
-                } : item))} /><span>{row.unit}</span><input aria-label={`${row.name} low range`} value={row.low} onChange={event => setRangeRows(current => current.map((item, itemIndex) => itemIndex === index ? {
-                  ...item,
-                  low: event.target.value
-                } : item))} /><input aria-label={`${row.name} high range`} value={row.high} onChange={event => setRangeRows(current => current.map((item, itemIndex) => itemIndex === index ? {
-                  ...item,
-                  high: event.target.value
-                } : item))} /><span>All ages</span><span>{row.sex}</span><input aria-label={`${row.name} critical thresholds`} value={row.critical} onChange={event => setRangeRows(current => current.map((item, itemIndex) => itemIndex === index ? {
-                  ...item,
-                  critical: event.target.value
-                } : item))} /></div>)}</div><p className="master-helper">Critical thresholds trigger result-entry alerts and require a documented callback.</p></div> : tab === 'Panels' ? <div className="master-config"><h4>Panel composition</h4><p>Include component tests in this panel; each child analyte retains its own effective range.</p><label><input type="checkbox" defaultChecked /> Hemoglobin (Hb)</label><label><input type="checkbox" defaultChecked /> White blood cells (WBC)</label><label><input type="checkbox" defaultChecked /> Platelets (Plt)</label><label><input type="checkbox" /> Hematocrit (Hct)</label></div> : tab === 'Instruments' ? <div className="master-config"><h4>Analyzer code mapping</h4><p>Map incoming analyzer codes to LIS referenceAnalytes.</p>{['WBC', 'RBC', 'HGB', 'PLT'].map((code, index) => <label className="master-mapping" key={code}><span>Sysmex XN-1000 · {code}</span><select defaultValue={['WBC', 'RBC', 'Hemoglobin', 'Platelets'][index]}><option>WBC</option><option>RBC</option><option>Hemoglobin</option><option>Platelets</option><option>Unmapped</option></select></label>)}</div> : <div className="master-config"><h4>Quality control schedule</h4><p>Define QC checkpoints before patient testing.</p><label>QC frequency<select defaultValue="Every 8 hours"><option>Every 8 hours</option><option>Every shift</option><option>Daily</option></select></label><label>Required control levels<select defaultValue="Normal + Abnormal"><option>Normal + Abnormal</option><option>Normal only</option><option>Three levels</option></select></label><label><input type="checkbox" defaultChecked /> Block results when QC is overdue</label></div>}</div><footer className="master-editor-footer"><span>{saved ? <><Check size={14} />Saved</> : editing.version ? `Current version v${editing.version} · effective now` : 'New test setup'}</span><button className="button button-secondary" onClick={() => setEditing(null)}>Cancel</button><button className="button button-primary" onClick={save}>Save changes</button></footer></section></div>}
-    {showKftDemo && <KftDemoWorkspace onClose={() => setShowKftDemo(false)} onNotice={onNotice} onSaveResult={onSaveResult} onSaveTest={savedTest => setTests(current => current.map(item => item.code === 'KFT001' || item.name === 'Kidney Function Test' ? {
-      ...item,
-      ...savedTest,
-      version: item.version + 1
-    } : item))} />}
+    <div className="master-heading"><div><div className="sample-page-eyebrow">LAB CONFIGURATION <i /> TEST CATALOG</div><h2 style={{ fontSize: '18px' }}>Test Master</h2><p>In-house tests from your laboratory catalog.</p></div></div>
+    <div className="panel master-panel">
+      <div className="master-toolbar">
+        <label className="master-search"><Search size={15} /><input aria-label="Search tests" placeholder="Search by code or test name" value={query} onChange={event => setQuery(event.target.value)} /></label>
+        <label className="master-select"><span className="sr-only">Department</span><select aria-label={`Department: ${department}`} title={department} value={department} onChange={event => setDepartment(event.target.value)}><option>All departments</option>{departments.map(value => <option key={value}>{value}</option>)}</select><ChevronDown size={13} /></label>
+        <label className="master-select"><span className="sr-only">Sample type</span><select aria-label={`Sample type: ${sampleType}`} title={sampleType} value={sampleType} onChange={event => setSampleType(event.target.value)}><option>All sample types</option>{sampleTypes.map(value => <option key={value}>{value}</option>)}</select><ChevronDown size={13} /></label>
+        <label className="master-select"><span className="sr-only">Status</span><select aria-label={`Status: ${activeFilter}`} title={activeFilter} value={activeFilter} onChange={event => setActiveFilter(event.target.value)}><option>All tests</option><option>Active</option><option>Inactive</option></select><ChevronDown size={13} /></label>
+      </div>
+      <div className="master-table-scroll">
+        <table className="master-table">
+          <thead><tr><th>CODE</th><th>TEST NAME</th><th>DEPARTMENT</th><th>SAMPLE</th><th>TAT</th><th>PRICE</th><th>STATUS</th><th>VERSION</th><th /></tr></thead>
+          <tbody>{visible.map(test => {
+            const catalogPrice = priceForTest(test);
+            const savedTemplate = templatesByTestId.get(test.id);
+            const hasActivePrice = !pricingError && catalogPrice?.active && catalogPrice.price != null;
+            const isTemplateReady = test.active && hasActivePrice;
+            const status = pricingError ? 'Pricing unavailable' : !hasActivePrice ? 'Pending Pricing' : !test.active ? 'Inactive' : 'Pricing Set';
+            const StatusIcon = status === 'Pricing Set' ? CheckCircle2 : status === 'Pending Pricing' ? Clock3 : AlertCircle;
+            const statusClass = status === 'Pricing Set' ? 'ready' : status === 'Pending Pricing' ? 'pending' : status === 'Inactive' ? 'inactive' : 'unavailable';
+            const actionIcon = savedTemplate ? (isTemplateReady ? Pencil : LockKeyhole) : (isTemplateReady ? FilePenLine : LockKeyhole);
+            const ActionIcon = actionIcon;
+            const actionTitle = !isTemplateReady
+              ? status === 'Pending Pricing' ? 'Pricing required — Set pricing in Owner → Laboratory Pricing' : 'Template configuration unavailable'
+              : savedTemplate ? 'Edit result entry template' : 'Configure result entry template';
+            const testRecord = {
+              ...test,
+              isTemplateReady,
+              price: catalogPrice?.price ?? null,
+              priceLabel: formatPrice(catalogPrice?.price),
+              template: savedTemplate,
+            };
+            const menuOpen = openActionCode === test.code;
+            const menuIndex = visible.findIndex(row => row.code === test.code);
+            const menuPlacement = visible.length > 1 && menuIndex >= visible.length - 2 ? 'is-above' : '';
+            const editHint = status === 'Pending Pricing'
+              ? 'Set pricing in Owner → Laboratory Pricing to enable editing.'
+              : 'Template configuration unavailable.';
+            return <tr key={test.code}>
+            <td><span className="master-code">{test.code}</span></td>
+            <td><strong>{test.name}</strong><small>{test.method || 'Method not set'}</small></td>
+            <td>{test.department}</td>
+            <td><span className="master-sample">{test.sample}</span></td>
+            <td><span className="master-tat"><Clock3 size={12} />{test.tat}</span></td>
+            <td>{catalogPrice?.price == null ? <span className="master-price-unset"><LockKeyhole size={12} aria-hidden="true" />Not set</span> : formatPrice(catalogPrice.price)}</td>
+            <td><span className={`master-status master-status-${statusClass}`}><StatusIcon size={13} aria-hidden="true" /><span>{status}</span></span></td>
+            <td><span className="master-version">{savedTemplate ? `v${savedTemplate.version}` : test.version === null || test.version === undefined ? '—' : `v${test.version}`}</span></td>
+            <td className="master-action-cell"><div className="master-action-group">
+              <button type="button" className={`button button-secondary master-template-action${savedTemplate ? ' is-icon-only' : ''}${!isTemplateReady ? ' is-locked' : ''}`} aria-label={savedTemplate ? 'Edit template' : undefined} title={actionTitle} onClick={() => setSelectedTest(testRecord)}>{savedTemplate ? <ActionIcon size={15} aria-hidden="true" /> : <><ActionIcon size={14} aria-hidden="true" /><span>Configure template</span></>}</button>
+              <div className="master-row-actions" ref={menuOpen ? rowActionsRef : null}>
+                <button type="button" className="master-row-actions-trigger" aria-label={`Row actions for ${test.code}`} aria-haspopup="menu" aria-expanded={menuOpen} aria-controls={`test-actions-${test.code}`} title={`Row actions for ${test.code}`} onClick={() => setOpenActionCode(menuOpen ? null : test.code)}><MoreVertical size={17} aria-hidden="true" /></button>
+                {menuOpen && <div className={`master-row-menu ${menuPlacement}`} id={`test-actions-${test.code}`} role="menu" aria-label={`Actions for ${test.code}`} onKeyDown={event => {
+                  if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
+                  const items = Array.from(event.currentTarget.querySelectorAll('[role="menuitem"]:not(:disabled)'));
+                  const currentIndex = items.indexOf(document.activeElement);
+                  const nextIndex = event.key === 'Home' ? 0
+                    : event.key === 'End' ? items.length - 1
+                      : (currentIndex + (event.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length;
+                  event.preventDefault();
+                  items[nextIndex]?.focus();
+                }}>
+                  <button type="button" role="menuitem" onClick={() => { setOpenActionCode(null); setPreviewTest(testRecord); }}><Eye size={14} aria-hidden="true" />View</button>
+                  <button type="button" role="menuitem" disabled={!isTemplateReady} title={isTemplateReady ? actionTitle : editHint} onClick={() => { setOpenActionCode(null); setSelectedTest(testRecord); }}><Pencil size={14} aria-hidden="true" />Edit</button>
+                  {!isTemplateReady && <p className="master-row-menu-hint">{editHint}</p>}
+                </div>}
+              </div>
+            </div></td>
+            </tr>;
+          })}</tbody>
+        </table>
+        {loading && <div className="master-empty" role="status">Loading in-house tests…</div>}
+        {!loading && error && <div className="master-empty" role="alert"><p>Unable to load in-house tests: {error}</p><button className="button button-secondary" onClick={() => setRetryCount(count => count + 1)}>Retry</button></div>}
+        {!loading && !error && pricingError && <div className="master-empty" role="alert"><p>Unable to verify Owner pricing: {pricingError}. Template editing is locked until pricing is available.</p><button className="button button-secondary" onClick={() => setRetryCount(count => count + 1)}>Retry pricing</button></div>}
+        {!loading && !error && templateError && <div className="master-empty" role="alert">Unable to load saved result templates: {templateError}</div>}
+        {!loading && !error && visible.length === 0 && <div className="master-empty">{tests.length === 0 ? 'No in-house tests are configured.' : 'No tests match these filters.'}</div>}
+      </div>
+      <div className="master-footer"><span>{loading ? 'Loading tests…' : `${visible.length} of ${tests.length} tests`}</span><span><ShieldCheck size={13} />Live in-house catalog</span></div>
+    </div>
+    {selectedTest && <KftDemoWorkspace key={selectedTest.code} testRecord={selectedTest} onSaveTest={saveTemplate} onOpenResultEntry={onOpenResultEntry} onClose={() => setSelectedTest(null)} onNotice={onNotice} />}
+    {previewTest && <TestMasterPreview testRecord={previewTest} onClose={() => setPreviewTest(null)} />}
   </section>;
+}
+
+function TestMasterPreview({ testRecord, onClose }) {
+  const template = testRecord.template?.template;
+  const analytes = Array.isArray(template?.analytes) ? template.analytes : [];
+  const templateTest = template?.test || {};
+  const panels = Array.isArray(template?.panelIds)
+    ? analytes.filter(item => template.panelIds.includes(item.id))
+    : analytes;
+  const display = value => value == null || value === '' ? '—' : value;
+  const range = item => item.referenceRange || item.reference || (
+    item.low != null && item.high != null ? `${item.low}–${item.high}` : '—'
+  );
+
+  useEffect(() => {
+    const closeOnEscape = event => {
+      if (event.key === 'Escape') onClose();
+    };
+    document.addEventListener('keydown', closeOnEscape);
+    return () => document.removeEventListener('keydown', closeOnEscape);
+  }, [onClose]);
+
+  return <div className="master-preview-backdrop" role="presentation" onMouseDown={event => {
+    if (event.target === event.currentTarget) onClose();
+  }}>
+    <section className="master-preview-dialog" role="dialog" aria-modal="true" aria-labelledby="master-preview-title">
+      <header><div><span className="master-preview-kicker">TEST MASTER · READ ONLY</span><h2 id="master-preview-title">View test {testRecord.code}</h2></div><button type="button" aria-label="Close test preview" onClick={onClose}><span aria-hidden="true">×</span></button></header>
+      <div className="master-preview-content">
+        <section aria-label="Test metadata"><h3>Test details</h3><dl className="master-preview-metadata">
+          <div><dt>Code</dt><dd>{testRecord.code}</dd></div>
+          <div><dt>Test name</dt><dd>{testRecord.name}</dd></div>
+          <div><dt>Department</dt><dd>{testRecord.department}</dd></div>
+          <div><dt>Sample</dt><dd>{testRecord.sample}</dd></div>
+          <div><dt>TAT</dt><dd>{testRecord.tat}</dd></div>
+          <div><dt>Price</dt><dd>{testRecord.priceLabel}</dd></div>
+        </dl></section>
+        {template ? <section aria-label="Saved result template"><h3>Result Entry Template <span>v{testRecord.template.version}</span></h3>
+            <dl className="master-preview-metadata">
+              <div><dt>Method</dt><dd>{display(templateTest.method)}</dd></div>
+              <div><dt>Panel</dt><dd>{display(template.panelName)}</dd></div>
+              <div><dt>Specimen container</dt><dd>{display(templateTest.container)}</dd></div>
+              <div className="wide"><dt>Specimen instructions</dt><dd>{display(templateTest.instructions)}</dd></div>
+            </dl>
+            <h4>Analytes &amp; Ranges</h4>
+            {analytes.length ? <ul className="master-preview-analytes">{analytes.map((item, index) => <li key={item.id || `${item.name}-${index}`}>
+              <strong>{display(item.name)}</strong><span>{display(item.unit)}</span><span>{range(item)}</span><small>{display(item.type)}{item.disabled ? ' · Disabled' : ''}{item.calculationRule || item.formula ? ` · ${item.calculationRule || item.formula}` : ''}</small>
+            </li>)}</ul> : <p>No analytes configured.</p>}
+            <h4>Panel analytes</h4><p>{panels.map(item => item.name).filter(Boolean).join(', ') || 'None assigned'}</p>
+            <h4>Instrument mappings</h4><p>{Array.isArray(template.mappings) && template.mappings.length
+              ? template.mappings.map(item => `${display(item.analyzerCode)} → ${analytes.find(analyte => analyte.id === item.analyteId)?.name || 'Unmapped'}`).join('; ')
+              : 'None configured'}</p>
+            <h4>QC &amp; Verification</h4><dl className="master-preview-metadata">
+              <div><dt>QC frequency</dt><dd>{display(template.qc?.frequency)}</dd></div>
+              <div><dt>QC status</dt><dd>{display(template.qc?.status)}</dd></div>
+              <div className="wide"><dt>Control levels</dt><dd>{Array.isArray(template.qc?.levels) ? template.qc.levels.join(', ') || '—' : '—'}</dd></div>
+              <div className="wide"><dt>Delta rule / notes</dt><dd>{display(template.verification?.deltaRule)}</dd></div>
+              <div className="wide"><dt>Interpretation notes</dt><dd>{display(template.verification?.interpretationNotes)}</dd></div>
+              <div className="wide"><dt>Sign-off instructions</dt><dd>{display(template.verification?.signOffInstructions)}</dd></div>
+            </dl>
+          </section> : <p className="master-preview-empty">No Result Entry Template has been configured for this test.</p>}
+      </div>
+      <footer><button type="button" className="button button-secondary" onClick={onClose}>Close</button></footer>
+    </section>
+  </div>;
 }

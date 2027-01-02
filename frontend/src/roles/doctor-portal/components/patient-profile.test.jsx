@@ -32,7 +32,7 @@ vi.mock('../../../pdftemplate/PrescriptionPdfDocument', () => ({
     </div>
   ),
 }));
-vi.mock('../../laboratory/components/LabReportDocument.jsx', () => ({
+vi.mock('../../../pdftemplate/LabReportDocument', () => ({
   default: ({ reportData }) => (
     <div data-testid="lab-report-document">
       {reportData.panels[0]?.parameters[0]?.name}
@@ -284,6 +284,34 @@ describe('PatientProfile history journey', () => {
     expect(await within(journey).findByRole('heading', { name: 'Visit date: 26 Apr 2025' }))
       .toBeInTheDocument();
     expect(within(journey).getByText('No documents for this visit')).toBeInTheDocument();
+  });
+
+  it('shows a price-free Lab workflow timeline and referring Doctor attribution', async () => {
+    const labOrder = {
+      id: 'lab-order-1',
+      orderNumber: 'LAB-001',
+      tokenNumber: 'TOKEN-001',
+      workflowStatus: 'SAMPLE_COLLECTED',
+      orderedByDoctorName: 'Dr. Rao',
+      items: [{ id: 'lab-item-1', testNameSnapshot: 'CBC' }],
+    };
+    mocks.fetchDoctorPatientHistory.mockResolvedValue({
+      visits: [{
+        ...visit('lab', '2025-04-26T10:30:00Z', 'Fever and cold'),
+        labOrders: [labOrder],
+        labReports: [],
+        prescriptions: [],
+      }],
+      labReportsError: '',
+    });
+
+    render(<PatientProfile patient={patient} />);
+
+    expect(await screen.findByText('TOKEN-001')).toBeInTheDocument();
+    expect(screen.getByText('Referred by Dr. Rao')).toBeInTheDocument();
+    const timeline = screen.getByRole('list', { name: 'Laboratory workflow timeline' });
+    expect(within(timeline).getByText('SAMPLE_COLLECTED')).toHaveAttribute('aria-current', 'step');
+    expect(timeline).not.toHaveTextContent(/₹|Price pending/i);
   });
 
   it('paginates the loaded visit list', async () => {

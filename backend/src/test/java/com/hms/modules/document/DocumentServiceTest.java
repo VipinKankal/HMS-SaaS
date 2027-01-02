@@ -159,6 +159,86 @@ class DocumentServiceTest {
     }
 
     @Test
+    void generatedLabReportDocumentIsPersistedWithinTheCurrentBranch() {
+        stubIdentity();
+        stubScopedPatient();
+        when(patientRepository.findById(patientId)).thenReturn(Optional.of(scopedPatient()));
+        when(documentRepository.save(any(Document.class))).thenAnswer(invocation -> {
+            Document document = invocation.getArgument(0);
+            document.setId(UUID.randomUUID());
+            return document;
+        });
+        when(versionRepository.save(any(DocumentVersion.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        UUID reportId = UUID.randomUUID();
+
+        UUID documentId = service.createLabReportDocument(
+                patientId, reportId, "RPT-000001", "%PDF-1.7\nreport".getBytes(StandardCharsets.US_ASCII));
+
+        assertThat(documentId).isNotNull();
+        var saved = org.mockito.ArgumentCaptor.forClass(Document.class);
+        verify(documentRepository).save(saved.capture());
+        assertThat(saved.getValue().getOrganizationId()).isEqualTo(organizationId);
+        assertThat(saved.getValue().getBranchId()).isEqualTo(branchId);
+        assertThat(saved.getValue().getPatientId()).isEqualTo(patientId);
+        assertThat(saved.getValue().getEntityType()).isEqualTo("LAB_REPORT");
+        assertThat(saved.getValue().getEntityId()).isEqualTo(reportId);
+        assertThat(saved.getValue().getMimeType()).isEqualTo("application/pdf");
+        verify(authorizationService).requirePermission("LAB_RESULT_FINALIZE");
+    }
+
+    @Test
+    void labReportDownloadUsesLabResultViewPermissionInsteadOfGenericDocumentDownload() {
+        stubIdentity();
+        UUID documentId = UUID.randomUUID();
+        Document document = new Document();
+        document.setId(documentId);
+        document.setBranchId(branchId);
+        document.setEntityType("LAB_REPORT");
+        document.setStatus("ACTIVE");
+        document.setFileName("RPT-000001.pdf");
+        document.setMimeType("application/pdf");
+        DocumentVersion version = new DocumentVersion();
+        version.setVersionNumber(1);
+        version.setFileName(document.getFileName());
+        version.setMimeType(document.getMimeType());
+        when(documentRepository.findByIdAndOrganizationId(documentId, organizationId))
+                .thenReturn(Optional.of(document));
+        when(versionRepository.findFirstByDocumentIdOrderByVersionNumberDesc(documentId))
+                .thenReturn(Optional.of(version));
+
+        service.issueDownload(documentId);
+
+        verify(authorizationService).requireAnyPermission("LAB_RESULT_VIEW", "LAB_REPORT_PRINT");
+        verify(authorizationService, never()).requirePermission("DOCUMENT_DOWNLOAD");
+    }
+
+    @Test
+    void authorizedPrintPermissionCanDownloadLabReportsWithoutResultViewPermission() {
+        stubIdentity();
+        UUID documentId = UUID.randomUUID();
+        Document document = new Document();
+        document.setId(documentId);
+        document.setBranchId(branchId);
+        document.setEntityType("LAB_REPORT");
+        document.setStatus("ACTIVE");
+        document.setFileName("RPT-000001.pdf");
+        document.setMimeType("application/pdf");
+        DocumentVersion version = new DocumentVersion();
+        version.setVersionNumber(1);
+        version.setFileName(document.getFileName());
+        version.setMimeType(document.getMimeType());
+        when(documentRepository.findByIdAndOrganizationId(documentId, organizationId))
+                .thenReturn(Optional.of(document));
+        when(versionRepository.findFirstByDocumentIdOrderByVersionNumberDesc(documentId))
+                .thenReturn(Optional.of(version));
+
+        service.issueDownload(documentId);
+
+        verify(authorizationService).requireAnyPermission("LAB_RESULT_VIEW", "LAB_REPORT_PRINT");
+        verify(authorizationService, never()).requirePermission("LAB_RESULT_VIEW");
+    }
+
+    @Test
     void createRejectsForeignPatientBeforeWritingFile() {
         stubIdentity();
         var patient = org.springframework.beans.BeanUtils.instantiateClass(com.hms.modules.patient.entity.Patient.class);

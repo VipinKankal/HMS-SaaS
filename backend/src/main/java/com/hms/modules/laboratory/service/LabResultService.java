@@ -6,6 +6,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 import com.hms.modules.audit.service.AuditService;
@@ -128,6 +129,7 @@ public class LabResultService {
         if (!values.isEmpty()) {
             valueRepository.saveAll(values);
         }
+        orderService.advanceWorkflowStage(order, "RESULT_ENTERED");
         auditService.record(AuditService.AuditEntry.of(
                 AUDIT_MODULE, "LAB_RESULT_ENTERED", AUDIT_ENTITY_TYPE, saved.getId())
                 .withPatient(order.getPatientId()));
@@ -146,13 +148,16 @@ public class LabResultService {
     public LabResultResponse verify(UUID resultId) {
         authorizationService.requirePermission(PERMISSION_VERIFY);
         LabResult entity = requireResult(resultId);
-        requireOrganizationForResult(entity);
+        LabOrder order = requireOrganizationForResult(entity);
         transitionPolicy.validate(entity.getStatus(), VERIFIED_STATUS);
         entity.setStatus(VERIFIED_STATUS);
         entity.setVerifiedBy(authorizationService.currentUserId());
         entity.setVerifiedAt(Instant.now());
         entity.setUpdatedAt(Instant.now());
         LabResult saved = resultRepository.save(entity);
+        if (allResultsVerified(order.getId())) {
+            orderService.advanceWorkflowStage(order, VERIFIED_STATUS);
+        }
         auditService.record(AuditService.AuditEntry.of(
                 AUDIT_MODULE, "LAB_RESULT_VERIFIED", AUDIT_ENTITY_TYPE, saved.getId()));
         return toResponse(saved);
@@ -174,6 +179,9 @@ public class LabResultService {
         item.setStatus(ITEM_COMPLETED_STATUS);
         item.setUpdatedAt(Instant.now());
         itemRepository.save(item);
+        if (allItemsFinalized(order.getId())) {
+            orderService.advanceWorkflowStage(order, FINALIZED_STATUS);
+        }
 
         auditService.record(AuditService.AuditEntry.of(
                 AUDIT_MODULE, "LAB_RESULT_FINALIZED", AUDIT_ENTITY_TYPE, saved.getId())
@@ -222,6 +230,25 @@ public class LabResultService {
     private LabOrder requireOrganizationForResult(LabResult result) {
         LabOrderItem item = requireItem(result.getLabOrderItemId());
         return orderService.requireOrder(item.getLabOrderId());
+    }
+
+    private boolean allResultsVerified(UUID labOrderId) {
+        List<LabOrderItem> items = itemRepository.findByLabOrderId(labOrderId).stream()
+                .filter(item -> !"CANCELLED".equals(item.getStatus()))
+                .toList();
+        return !items.isEmpty() && items.stream().allMatch(item -> resultRepository
+                .findFirstByLabOrderItemIdOrderByCreatedAtDesc(item.getId())
+                .map(result -> Set.of(VERIFIED_STATUS, FINALIZED_STATUS, AMENDED_STATUS).contains(result.getStatus()))
+                .orElse(false));
+    }
+
+    private boolean allItemsFinalized(UUID labOrderId) {
+        List<LabOrderItem> items = itemRepository.findByLabOrderId(labOrderId);
+        List<LabOrderItem> activeItems = items.stream()
+                .filter(item -> !"CANCELLED".equals(item.getStatus()))
+                .toList();
+        return !activeItems.isEmpty()
+                && activeItems.stream().allMatch(item -> ITEM_COMPLETED_STATUS.equals(item.getStatus()));
     }
 
     private LabOrderItem requireItem(UUID id) {

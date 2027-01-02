@@ -1,0 +1,37 @@
+.lab-workflow-timeline {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lab-workflow-timeline li {
+  border: 1px solid #d5dfdd;
+  border-radius: 999px;
+  padding: 3px 7px;
+  color: #64736f;
+  font-size: 10px;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.lab-workflow-timeline li[data-state='complete'] {
+  border-color: #9dc9bf;
+  background: #e8f4f1;
+  color: #24665b;
+}
+
+.lab-workflow-timeline li[data-state='current'] {
+  border-color: #177365;
+  background: #177365;
+  color: #fff;
+  font-weight: 700;
+}
+
+.lab-workflow-cancelled {
+  margin: 6px 0 0;
+  color: #68716f;
+  font-size: 12px;
+}

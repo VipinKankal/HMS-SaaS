@@ -37,6 +37,7 @@ describe('fetchDoctorPatientHistory', () => {
       consultation: { chiefComplaint: 'Fever' },
       prescriptions: [{ id: 'rx-1' }],
       vitals: [],
+      labOrders: [order],
       labReports: [{ order, report: { id: 'report-1' }, results: [{ id: 'result-1' }] }],
     });
     expect(doctorPortalGet).toHaveBeenCalledWith(

@@ -10,12 +10,19 @@ function route(routes, path) {
 }
 
 describe('Hospital session recovery routes', () => {
-  it('does not expose session recovery under any Hospital V2 role', () => {
+  it('registers the Lab Staff recovery route', () => {
+    const recoveryRoute = route(routesSection, 'laboratory/session-recovery');
+    expect(recoveryRoute).toBeDefined();
+    expect(recoveryRoute.element.props.role).toBe('LABORATORY');
+    expect(recoveryRoute.element.props.children.props.children.props.role).toBe('LABORATORY_STAFF');
+    expect(route(routesSection, 'laboratory').children).toBeUndefined();
+  });
+
+  it('does not expose session recovery under other Hospital V2 roles', () => {
     expect(route(hospitalOwnerRoutes, 'session-recovery')).toBeUndefined();
     expect(route(hospitalAdminRoutes, 'session-recovery')).toBeUndefined();
     expect(route(receptionistRoutes, 'session-recovery')).toBeUndefined();
     expect(route(routesSection, 'doctor/session-recovery')).toBeUndefined();
-    expect(route(routesSection, 'laboratory').children).toBeUndefined();
     expect(route(route(routesSection, 'radiology').children, 'session-recovery')).toBeUndefined();
   });
 });

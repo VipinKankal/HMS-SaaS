@@ -7,7 +7,11 @@ import { getSessionManager } from '../../../services/sessionManager';
 const SESSION_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export function HospitalSessionRecoveryEnrollmentPage({ role }) {
-  const auth = getSessionManager(role).getAuth();
+  const sessionRole = {
+    LABORATORY_STAFF: 'LABORATORY',
+    RADIOLOGY_STAFF: 'RADIOLOGY',
+  }[role] || role;
+  const auth = getSessionManager(sessionRole).getAuth();
   const sessionId = auth?.sessionId;
   const email = auth?.user?.email?.trim();
   const eligible = auth?.sessionProtocol === 'session-v2'

@@ -284,3 +284,33 @@ export const analyzerResults = {
 };
 
 export const departmentsForResults = ['Hematology', 'Biochemistry', 'Immunology'];
+
+export function mapTemplateToResultAnalytes(template) {
+  if (!Array.isArray(template?.analytes)) return [];
+  return template.analytes.map((item, index) => {
+    const numericLimit = value => value == null || value === '' || !Number.isFinite(Number(value))
+      ? undefined
+      : Number(value);
+    const low = numericLimit(item.low);
+    const high = numericLimit(item.high);
+    return {
+      key: item.code?.trim() || item.id || `analyte-${index + 1}`,
+      label: item.name || `Analyte ${index + 1}`,
+      unit: item.unit || '',
+      low,
+      high,
+      reference: item.referenceRange || item.reference || (
+        low !== undefined && high !== undefined ? `${low}–${high}` : ''
+      ),
+      criticalLow: item.criticalEnabled === false ? undefined : numericLimit(item.criticalLow),
+      criticalHigh: item.criticalEnabled === false ? undefined : numericLimit(item.criticalHigh),
+      criticalNote: item.critical || '',
+      calculated: item.type === 'Calculated' ? item.name : undefined,
+      formula: item.calculationRule || item.formula || '',
+      resultType: item.type || 'Manual',
+      disabled: Boolean(item.disabled),
+      disabledReason: item.disabledReason || '',
+      deltaThreshold: numericLimit(item.deltaThreshold),
+    };
+  });
+}

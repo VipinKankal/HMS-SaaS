@@ -2,7 +2,7 @@
 
 import './doctor-portal.css';
 
-import { useLocation, useNavigate } from 'react-router-dom';
+import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useRef, useMemo, useState, useEffect, useCallback } from 'react';
 import { Select, MenuItem, TextField, IconButton, Pagination, InputAdornment } from '@mui/material';
 import {
@@ -271,10 +271,13 @@ const doctorSectionPaths = {
 const ACTIVE_CONSULTATION_KEY = 'doctor.active-consultation-appointment-id';
 
 function sectionFromPath(pathname) {
-  const sectionPath = pathname.split('/').filter(Boolean)[1];
+  const segments = pathname.split('/').filter(Boolean);
+  if (segments.length === 1) return 'Dashboard';
+  if (segments.length !== 2) return null;
+  const sectionPath = segments[1];
   if (sectionPath === 'patients') return 'My Patients';
   return (
-    Object.entries(doctorSectionPaths).find(([, path]) => path === sectionPath)?.[0] || 'Dashboard'
+    Object.entries(doctorSectionPaths).find(([, path]) => path === sectionPath)?.[0] || null
   );
 }
 function recentAppointmentId(appointments) {
@@ -1018,6 +1021,7 @@ export default function DoctorPortal() {
   };
   const pageIcon = navigation.find((item) => item.name === section)?.icon ?? LayoutDashboard;
   const PageIcon = pageIcon;
+  if (!section) return <Navigate to="/404" replace />;
   if (section === 'Consultations')
     return (
       <div className="doctor-portal">
